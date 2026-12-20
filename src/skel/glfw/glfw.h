@@ -8,7 +8,6 @@ extern rw::EngineOpenParams openParams;
 extern RwBool ForegroundApp;
 extern RwBool WindowIconified;
 extern RwBool RwInitialised;
-extern RwBool defaultFullscreenRes;
 extern RwInt32 GcurSelVM;
 
 void initkeymap();

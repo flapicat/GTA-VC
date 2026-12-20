@@ -30,7 +30,7 @@
 #include "AnimViewer.h"
 #include "Font.h"
 #include "MemoryMgr.h"
-
+ 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
@@ -398,13 +398,6 @@ void Application::InitFrontend()
 
 	FrontEndMenuManager.m_bGameNotLoaded = true;
 	FrontEndMenuManager.m_bStartUpFrontEndRequested = true;
-
-	if (defaultFullscreenRes)
-	{
-		defaultFullscreenRes = FALSE;
-		FrontEndMenuManager.m_nPrefsVideoMode = GcurSelVM;
-		FrontEndMenuManager.m_nDisplayVideoMode = GcurSelVM;
-	}
 
 	SetState(GameState::Frontend);
 }

@@ -39,26 +39,19 @@ DWORD _dwOperatingSystemVersion;
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
-#define MAX_SUBSYSTEMS (16)
-
 rw::EngineOpenParams openParams;
 
 RwBool ForegroundApp = TRUE;
 RwBool WindowIconified = FALSE;
-static RwBool WindowFocused = TRUE;
 
 RwBool RwInitialised = FALSE;
 
-static RwSubSystemInfo GsubSysInfo[MAX_SUBSYSTEMS];
-static RwInt32 GnumSubSystems = 0;
 static RwInt32 GcurSel = 0;
 RwInt32 GcurSelVM = 0;
 static RwInt32 desktopWidth = 0, desktopHeight = 0;
 
 static RwBool useDefault;
 
-// What is that for anyway?
-RwBool defaultFullscreenRes = FALSE;
 static RwInt32 bestWndMode = -1;
 
 static psGlobalType PsGlobal;
@@ -228,7 +221,6 @@ RwBool psInitialize()
 
 	PsGlobal.fullScreen = FALSE;
 	PsGlobal.cursorIsInWindow = FALSE;
-	WindowFocused = TRUE;
 	WindowIconified = FALSE;
 
 	PsGlobal.joy1id = -1;
@@ -404,56 +396,11 @@ RwBool IsForegroundApp()
 	return !!ForegroundApp;
 }
 /*
-UINT GetBestRefreshRate(UINT width, UINT height, UINT depth)
-{
-	LPDIRECT3D8 d3d = Direct3DCreate8(D3D_SDK_VERSION);
-	
-	ASSERT(d3d != nullptr);
-	
-	UINT refreshRate = INT_MAX;
-	D3DFORMAT format;
-
-	if ( depth == 32 )
-		format = D3DFMT_X8R8G8B8;
-	else if ( depth == 24 )
-		format = D3DFMT_R8G8B8;
-	else
-		format = D3DFMT_R5G6B5;
-	
-	UINT modeCount = d3d->GetAdapterModeCount(GcurSel);
-	
-	for ( UINT i = 0; i < modeCount; i++ )
-	{
-		D3DDISPLAYMODE mode;
-		
-		d3d->EnumAdapterModes(GcurSel, i, &mode);
-		
-		if ( mode.Width == width && mode.Height == height && mode.Format == format )
-		{
-			if ( mode.RefreshRate == 0 )
-				return 0;
-
-			if ( mode.RefreshRate < refreshRate && mode.RefreshRate >= 60 )
-				refreshRate = mode.RefreshRate;
-		}
-	}
-	
-	d3d->Release();
-	
-	if ( refreshRate == -1 )
-		return -1;
-
-	return refreshRate;
-}
-*/
-/*
  *****************************************************************************
  */
 RwBool psSelectDevice()
 {
 	RwVideoMode vm;
-	RwInt32 subSysNum;
-	RwInt32 AutoRenderer = 0;
 
 	const GLFWvidmode* desktopMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
 	if (desktopMode)
@@ -466,24 +413,13 @@ RwBool psSelectDevice()
 
 	if (!useDefault)
 	{
-		GnumSubSystems = RwEngineGetNumSubSystems();
-		if (!GnumSubSystems)
-		{
+		RwInt32 numSubSystems = RwEngineGetNumSubSystems();
+		if (!numSubSystems)
 			return FALSE;
-		}
-
-		/* Just to be sure ... */
-		GnumSubSystems = (GnumSubSystems > MAX_SUBSYSTEMS) ? MAX_SUBSYSTEMS : GnumSubSystems;
-
-		/* Get the names of all the sub systems */
-		for (subSysNum = 0; subSysNum < GnumSubSystems; subSysNum++)
-		{
-			RwEngineGetSubSystemInfo(&GsubSysInfo[subSysNum], subSysNum);
-		}
 
 		/* Get the default selection */
 		GcurSel = RwEngineGetCurrentSubSystem();
-		if (FrontEndMenuManager.m_nPrefsSubsystem < GnumSubSystems)
+		if (FrontEndMenuManager.m_nPrefsSubsystem < numSubSystems)
 			GcurSel = FrontEndMenuManager.m_nPrefsSubsystem;
 	}
 
@@ -581,21 +517,6 @@ RwBool psSelectDevice()
 	{
 		return FALSE;
 	}
-	/*
-	TODO
-	if (vm.flags & rwVIDEOMODEEXCLUSIVE)
-	{
-		debug("%dx%dx%d", vm.width, vm.height, vm.depth);
-		
-		UINT refresh = GetBestRefreshRate(vm.width, vm.height, vm.depth);
-		
-		if ( refresh != (UINT)-1 )
-		{
-			debug("refresh %d", refresh);
-			RwD3D8EngineSetRefreshRate((RwUInt32)refresh);
-		}
-	}
-	*/
 	RsGlobal.maximumWidth = FrontEndMenuManager.m_nPrefsWidth;
 	RsGlobal.maximumHeight = FrontEndMenuManager.m_nPrefsHeight;
 	RsGlobal.width = FrontEndMenuManager.m_nPrefsWidth;
@@ -1213,7 +1134,6 @@ void cursorEnterCB(GLFWwindow* window, int entered)
 
 void windowFocusCB(GLFWwindow* window, int focused)
 {
-	WindowFocused = !!focused;
 	if (!focused)
 		PSGLOBAL(cursorIsInWindow) = false;
 	else if (lastCursorMode == GLFW_CURSOR_DISABLED || glfwGetWindowAttrib(window, GLFW_HOVERED))
