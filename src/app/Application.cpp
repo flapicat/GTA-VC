@@ -44,6 +44,8 @@ static RwV2d pos;
 
 bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 {
+	s_Instance = this;
+
 	SystemParametersInfo(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, nullptr, SPIF_SENDCHANGE);
 
 	if (strstr(cmdLine, "-console"))
@@ -189,253 +191,51 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 	return true;
 }
 
+static const char* GetStateName(RwUInt32 state)
+{
+	switch (state)
+	{
+		case GS_START_UP:
+			return "GS_START_UP";
+		case GS_INIT_LOGO_MPEG:
+			return "GS_INIT_LOGO_MPEG";
+		case GS_LOGO_MPEG:
+			return "GS_LOGO_MPEG";
+		case GS_INIT_INTRO_MPEG:
+			return "GS_INIT_INTRO_MPEG";
+		case GS_INTRO_MPEG:
+			return "GS_INTRO_MPEG";
+		case GS_INIT_ONCE:
+			return "GS_INIT_ONCE";
+		case GS_INIT_FRONTEND:
+			return "GS_INIT_FRONTEND";
+		case GS_FRONTEND:
+			return "GS_FRONTEND";
+		case GS_INIT_PLAYING_GAME:
+			return "GS_INIT_PLAYING_GAME";
+		case GS_PLAYING_GAME:
+			return "GS_PLAYING_GAME";
+		default:
+			return "?";
+	}
+}
+
+static void SetState(RwUInt32 state)
+{
+	gGameState = state;
+	TRACE("gGameState = %s", GetStateName(state));
+}
+
 void Application::Run()
 {
-	while (TRUE)
+	while (true)
 	{
-		RwInitialised = TRUE;
+		RunSession();
 
-		/* 
-		* Set the initial mouse position...
-		*/
-		pos.x = RsGlobal.maximumWidth * 0.5f;
-		pos.y = RsGlobal.maximumHeight * 0.5f;
-
-		RsMouseSetPos(&pos);
-
-		/*
-		* Enter the message processing loop...
-		*/
-
-		if (gbModelViewer)
-		{
-			// This is TheModelViewer in LCS
-			LoadingScreen("Loading the ModelViewer", nullptr, GetRandomSplashScreen());
-			CAnimViewer::Initialise();
-			CTimer::Update();
-			FrontEndMenuManager.m_bGameNotLoaded = false;
-		}
-
-		while (!RsGlobal.quit && !FrontEndMenuManager.m_bWantToRestart && !glfwWindowShouldClose(PSGLOBAL(window)))
-		{
-			glfwPollEvents();
-			if (gbModelViewer)
-			{
-				// This is TheModelViewerCore in LCS
-				TheModelViewer();
-			}
-			else if (ForegroundApp)
-			{
-				switch (gGameState)
-				{
-					case GS_START_UP:
-					{
-						gGameState = GS_INIT_ONCE;
-						TRACE("gGameState = GS_INIT_ONCE");
-						break;
-					}
-
-					case GS_INIT_LOGO_MPEG:
-					{
-						//if (!startupDeactivate)
-						//    PlayMovieInWindow(cmdShow, "movies\\Logo.mpg");
-						gGameState = GS_LOGO_MPEG;
-						TRACE("gGameState = GS_LOGO_MPEG;");
-						break;
-					}
-
-					case GS_LOGO_MPEG:
-					{
-						//					    CPad::UpdatePads();
-
-						//					    if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() != 0)
-						++gGameState;
-						//					    else if (CPad::GetPad(0)->GetLeftMouseJustDown())
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetEnterJustDown())
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetCharJustDown(' '))
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetAltJustDown())
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetTabJustDown())
-						//						    ++gGameState;
-
-						break;
-					}
-
-					case GS_INIT_INTRO_MPEG:
-					{
-						//#ifndef NO_MOVIES
-						//					    CloseClip();
-						//					    CoUninitialize();
-						//#endif
-						//
-						//					    if (CMenuManager::OS_Language == LANG_FRENCH || CMenuManager::OS_Language == LANG_GERMAN)
-						//						    PlayMovieInWindow(cmdShow, "movies\\GTAtitlesGER.mpg");
-						//					    else
-						//						    PlayMovieInWindow(cmdShow, "movies\\GTAtitles.mpg");
-
-						gGameState = GS_INTRO_MPEG;
-						TRACE("gGameState = GS_INTRO_MPEG;");
-						break;
-					}
-
-					case GS_INTRO_MPEG:
-					{
-						//					    CPad::UpdatePads();
-						//
-						//					    if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() != 0)
-						++gGameState;
-						//					    else if (CPad::GetPad(0)->GetLeftMouseJustDown())
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetEnterJustDown())
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetCharJustDown(' '))
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetAltJustDown())
-						//						    ++gGameState;
-						//					    else if (CPad::GetPad(0)->GetTabJustDown())
-						//						    ++gGameState;
-
-						break;
-					}
-
-					case GS_INIT_ONCE:
-					{
-						//CoUninitialize();
-
-						LoadingScreen(nullptr, nullptr, "loadsc0");
-						// LoadingScreen(nullptr, nullptr, "loadsc0"); // duplicate
-						if (!CGame::InitialiseOnceAfterRW())
-							RsGlobal.quit = TRUE;
-
-						gGameState = GS_INIT_FRONTEND;
-						TRACE("gGameState = GS_INIT_FRONTEND;");
-						break;
-					}
-					case GS_INIT_FRONTEND:
-					{
-						LoadingScreen(nullptr, nullptr, "loadsc0");
-						// LoadingScreen(nullptr, nullptr, "loadsc0"); // duplicate
-
-						FrontEndMenuManager.m_bGameNotLoaded = true;
-
-						FrontEndMenuManager.m_bStartUpFrontEndRequested = true;
-
-						if (defaultFullscreenRes)
-						{
-							defaultFullscreenRes = FALSE;
-							FrontEndMenuManager.m_nPrefsVideoMode = GcurSelVM;
-							FrontEndMenuManager.m_nDisplayVideoMode = GcurSelVM;
-						}
-
-						gGameState = GS_FRONTEND;
-						TRACE("gGameState = GS_FRONTEND;");
-						break;
-					}
-
-					case GS_FRONTEND:
-					{
-						if (!WindowIconified)
-							RsEventHandler(rsFRONTENDIDLE, nullptr);
-
-						if (!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bWantToLoad)
-						{
-							gGameState = GS_INIT_PLAYING_GAME;
-							TRACE("gGameState = GS_INIT_PLAYING_GAME;");
-						}
-
-						if (FrontEndMenuManager.m_bWantToLoad)
-						{
-							InitialiseGame();
-							FrontEndMenuManager.m_bGameNotLoaded = false;
-							gGameState = GS_PLAYING_GAME;
-							TRACE("gGameState = GS_PLAYING_GAME;");
-						}
-						break;
-					}
-
-					case GS_INIT_PLAYING_GAME:
-					{
-						InitialiseGame();
-
-						FrontEndMenuManager.m_bGameNotLoaded = false;
-						gGameState = GS_PLAYING_GAME;
-						TRACE("gGameState = GS_PLAYING_GAME;");
-						break;
-					}
-
-					case GS_PLAYING_GAME:
-					{
-						float ms = (float)CTimer::GetCurrentTimeInCycles() / (float)CTimer::GetCyclesPerMillisecond();
-						if (RwInitialised)
-						{
-							if (!FrontEndMenuManager.m_PrefsFrameLimiter || (1000.0f / (float)RsGlobal.maxFPS) < ms)
-								RsEventHandler(rsIDLE, (void*)TRUE);
-						}
-						break;
-					}
-				}
-			}
-			else
-			{
-				if (RwCameraBeginUpdate(Scene.camera))
-				{
-					RwCameraEndUpdate(Scene.camera);
-					ForegroundApp = TRUE;
-					RsEventHandler(rsACTIVATE, (void*)TRUE);
-				}
-			}
-		}
-
-		/* 
-		* About to shut down - block resize events again...
-		*/
-		RwInitialised = FALSE;
-
-		FrontEndMenuManager.UnloadTextures();
 		if (!FrontEndMenuManager.m_bWantToRestart)
-			break;
+			break; // normal quit
 
-		CPad::ResetCheats();
-		CPad::StopPadsShaking();
-
-		DMAudio.ChangeMusicMode(MUSICMODE_DISABLE);
-
-		CTimer::Stop();
-
-		if (FrontEndMenuManager.m_bWantToLoad)
-		{
-			CGame::ShutDownForRestart();
-			CGame::InitialiseWhenRestarting();
-			DMAudio.ChangeMusicMode(MUSICMODE_GAME);
-			LoadSplash(GetLevelSplashScreen(CGame::currLevel));
-			FrontEndMenuManager.m_bWantToLoad = false;
-		}
-		else
-		{
-			if (gbModelViewer)
-				CAnimViewer::Shutdown();
-			else if (gGameState == GS_PLAYING_GAME)
-				CGame::ShutDown();
-
-			CTimer::Stop();
-
-			if (FrontEndMenuManager.m_bFirstTime == true)
-			{
-				gGameState = GS_INIT_FRONTEND;
-				TRACE("gGameState = GS_INIT_FRONTEND;");
-			}
-			else
-			{
-				gGameState = GS_INIT_PLAYING_GAME;
-				TRACE("gGameState = GS_INIT_PLAYING_GAME;");
-			}
-		}
-
-		FrontEndMenuManager.m_bFirstTime = false;
-		FrontEndMenuManager.m_bWantToRestart = false;
+		Restart();
 	}
 }
 
@@ -473,5 +273,200 @@ void Application::Shutdown()
 	SetErrorMode(0);
 }
 
+void Application::RunSession()
+{
+	BeginSession();
+
+	while (!RsGlobal.quit && !FrontEndMenuManager.m_bWantToRestart && !glfwWindowShouldClose(PSGLOBAL(window)))
+	{
+		glfwPollEvents();
+
+		if (gbModelViewer)
+			TheModelViewer(); // This is TheModelViewerCore in LCS
+		else if (ForegroundApp)
+			UpdateState();
+		else
+			TryReactivate();
+	}
+
+	// About to shut down - block resize events again
+	RwInitialised = FALSE;
+
+	FrontEndMenuManager.UnloadTextures();
+}
+
+void Application::BeginSession()
+{
+	RwInitialised = TRUE;
+
+	// Set the initial mouse position
+	pos.x = RsGlobal.maximumWidth * 0.5f;
+	pos.y = RsGlobal.maximumHeight * 0.5f;
+	RsMouseSetPos(&pos);
+
+	if (gbModelViewer)
+	{
+		// This is TheModelViewer in LCS
+		LoadingScreen("Loading the ModelViewer", nullptr, GetRandomSplashScreen());
+		CAnimViewer::Initialise();
+		CTimer::Update();
+		FrontEndMenuManager.m_bGameNotLoaded = false;
+	}
+}
+
+// The window lost focus earlier: wait until we can render again, then resume
+void Application::TryReactivate()
+{
+	if (RwCameraBeginUpdate(Scene.camera))
+	{
+		RwCameraEndUpdate(Scene.camera);
+		ForegroundApp = TRUE;
+		RsEventHandler(rsACTIVATE, (void*)TRUE);
+	}
+}
+
+void Application::Restart()
+{
+	CPad::ResetCheats();
+	CPad::StopPadsShaking();
+
+	DMAudio.ChangeMusicMode(MUSICMODE_DISABLE);
+
+	CTimer::Stop();
+
+	if (FrontEndMenuManager.m_bWantToLoad)
+		ReloadSavedGame();
+	else
+		RestartGame();
+
+	FrontEndMenuManager.m_bFirstTime = false;
+	FrontEndMenuManager.m_bWantToRestart = false;
+}
+
+// "Load Game" from the pause menu: reload the world with the chosen save
+void Application::ReloadSavedGame()
+{
+	CGame::ShutDownForRestart();
+	CGame::InitialiseWhenRestarting();
+	DMAudio.ChangeMusicMode(MUSICMODE_GAME);
+	LoadSplash(GetLevelSplashScreen(CGame::currLevel));
+	FrontEndMenuManager.m_bWantToLoad = false;
+}
+
+// "New Game" (or quitting the model viewer): shut the game down and start again
+void Application::RestartGame()
+{
+	if (gbModelViewer)
+		CAnimViewer::Shutdown();
+	else if (gGameState == GS_PLAYING_GAME)
+		CGame::ShutDown();
+
+	CTimer::Stop();
+
+	if (FrontEndMenuManager.m_bFirstTime == true)
+		SetState(GS_INIT_FRONTEND);
+	else
+		SetState(GS_INIT_PLAYING_GAME);
+}
+
 void Application::UpdateState()
-{}
+{
+	switch (gGameState)
+	{
+		case GS_START_UP:
+			SetState(GS_INIT_ONCE);
+			break;
+		case GS_INIT_LOGO_MPEG:
+			SetState(GS_LOGO_MPEG);
+			break;
+		case GS_LOGO_MPEG:
+			++gGameState;
+			break;
+		case GS_INIT_INTRO_MPEG:
+			SetState(GS_INTRO_MPEG);
+			break;
+		case GS_INTRO_MPEG:
+			++gGameState;
+			break;
+		case GS_INIT_ONCE:
+			InitOnce();
+			break;
+		case GS_INIT_FRONTEND:
+			InitFrontend();
+			break;
+		case GS_FRONTEND:
+			UpdateFrontend();
+			break;
+		case GS_INIT_PLAYING_GAME:
+			InitPlaying();
+			break;
+		case GS_PLAYING_GAME:
+			UpdatePlaying();
+			break;
+	}
+}
+
+// Load everything that stays loaded for the whole run (text, fonts, audio, ...)
+void Application::InitOnce()
+{
+	LoadingScreen(nullptr, nullptr, "loadsc0");
+	if (!CGame::InitialiseOnceAfterRW())
+		RsGlobal.quit = TRUE;
+
+	SetState(GS_INIT_FRONTEND);
+}
+
+// Prepare the main menu shown at startup
+void Application::InitFrontend()
+{
+	LoadingScreen(nullptr, nullptr, "loadsc0");
+
+	FrontEndMenuManager.m_bGameNotLoaded = true;
+	FrontEndMenuManager.m_bStartUpFrontEndRequested = true;
+
+	if (defaultFullscreenRes)
+	{
+		defaultFullscreenRes = FALSE;
+		FrontEndMenuManager.m_nPrefsVideoMode = GcurSelVM;
+		FrontEndMenuManager.m_nDisplayVideoMode = GcurSelVM;
+	}
+
+	SetState(GS_FRONTEND);
+}
+
+// Main menu without a loaded game: wait for "New Game" or "Load Game"
+void Application::UpdateFrontend()
+{
+	if (!WindowIconified)
+		RsEventHandler(rsFRONTENDIDLE, nullptr);
+
+	if (!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bWantToLoad)
+		SetState(GS_INIT_PLAYING_GAME);
+
+	if (FrontEndMenuManager.m_bWantToLoad)
+	{
+		InitialiseGame();
+		FrontEndMenuManager.m_bGameNotLoaded = false;
+		SetState(GS_PLAYING_GAME);
+	}
+}
+
+// Load the world (new game, or the save chosen in the main menu)
+void Application::InitPlaying()
+{
+	InitialiseGame();
+
+	FrontEndMenuManager.m_bGameNotLoaded = false;
+	SetState(GS_PLAYING_GAME);
+}
+
+// One frame of the game, respecting the frame limiter
+void Application::UpdatePlaying()
+{
+	float ms = (float)CTimer::GetCurrentTimeInCycles() / (float)CTimer::GetCyclesPerMillisecond();
+	if (RwInitialised)
+	{
+		if (!FrontEndMenuManager.m_PrefsFrameLimiter || (1000.0f / (float)RsGlobal.maxFPS) < ms)
+			RsEventHandler(rsIDLE, (void*)TRUE);
+	}
+}
