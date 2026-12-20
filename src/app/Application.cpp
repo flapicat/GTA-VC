@@ -245,7 +245,7 @@ void Application::BeginSession()
 	// Set the initial mouse position
 	pos.x = RsGlobal.maximumWidth * 0.5f;
 	pos.y = RsGlobal.maximumHeight * 0.5f;
-	RsMouseSetPos(&pos);
+	Input::SetMousePos(&pos);
 
 	if (gbModelViewer)
 	{

@@ -58,8 +58,6 @@ bool Engine::Open(rw::EngineOpenParams* openParams)
 	if (!AttachPlugins())
 		return false;
 
-	AttachInputDevices();
-
 	params.displayID = openParams;
 
 	if (!RwEngineOpen(&params))

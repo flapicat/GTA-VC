@@ -1,5 +1,6 @@
 #define WITHWINDOWS
 #include "common.h"
+#include "platform.h"
 #include "crossplatform.h"
 
 #include "DMAudio.h"
@@ -59,7 +60,7 @@ void CTimer::Initialise()
 	{
 		OutputDebugString("Performance counter not available, using millesecond timer\n");
 		_nCyclesPerMS = 0;
-		oldPcTimer = RsTimer();
+		oldPcTimer = psTimer();
 	}
 
 	m_snTimeInMilliseconds = m_snPreviousTimeInMilliseconds;
@@ -103,7 +104,7 @@ void CTimer::Update()
 	}
 	else
 	{
-		RsTimerType timer = RsTimer();
+		RsTimerType timer = psTimer();
 
 		RsTimerType updInMs = timer - oldPcTimer;
 
@@ -170,7 +171,7 @@ void CTimer::Suspend()
 	if ((double)_nCyclesPerMS != 0.0)
 		QueryPerformanceCounter(&perfSuspendCounter);
 	else
-		suspendPcTimer = RsTimer();
+		suspendPcTimer = psTimer();
 }
 
 void CTimer::Resume()
@@ -186,7 +187,7 @@ void CTimer::Resume()
 		_oldPerfCounter.LowPart += pc.LowPart - perfSuspendCounter.LowPart;
 	}
 	else
-		oldPcTimer += RsTimer() - suspendPcTimer;
+		oldPcTimer += psTimer() - suspendPcTimer;
 }
 
 uint32_t CTimer::GetCyclesPerMillisecond()
@@ -206,7 +207,7 @@ uint32_t CTimer::GetCurrentTimeInCycles()
 		return (pc.LowPart - _oldPerfCounter.LowPart); // & 0x7FFFFFFF; pointless
 	}
 	else
-		return RsTimer() - oldPcTimer;
+		return psTimer() - oldPcTimer;
 }
 
 bool CTimer::GetIsSlowMotionActive()

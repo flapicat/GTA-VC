@@ -2,7 +2,7 @@
 
 // Keyboard, mouse and joystick input from GLFW.
 //
-// Keys and joystick buttons are forwarded to RenderWare's skeleton (RsKeyboardEventHandler / RsPadEventHandler),
+// Keys and joystick buttons are passed to the handlers in skel/events.cpp (HandleKeyDown / HandlePadButtonDown, ...),
 // CPad reads the mouse state from here every frame and calls CapturePad for the joystick.
 // Everything is static because GLFW callbacks and the old C-style game code need it from anywhere.
 class Input
@@ -35,9 +35,10 @@ public:
 	static void CapturePad(RwInt32 padID);
 
 	// Re-sends the current shift key states (R* calls that in ControllerConfig)
-	static void TranslateShiftKeyUpDown(RsKeyCodes* rs);
+	static void SendShiftKeys();
 
 private:
+	static void SendKey(RsKeyCodes key, bool down);
 	static void InitJoysticks();
 	static bool IsJoystickBlacklisted(int jid);
 

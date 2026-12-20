@@ -1,4 +1,5 @@
 #include "common.h"
+#include "platform.h"
 #include "Font.h"
 #include "Frontend.h"
 #include "Timer.h"
@@ -73,7 +74,7 @@ void tbDisplay()
 
 	float FrameEndTime = (float)CTimer::GetCurrentTimeInCycles() / (float)CTimer::GetCyclesPerFrame();
 
-	msCollected[(curMS++) % MAX_MS_COLLECTED] = RsTimer();
+	msCollected[(curMS++) % MAX_MS_COLLECTED] = psTimer();
 	CFont::SetBackgroundOff();
 	CFont::SetBackgroundColor(CRGBA(0, 0, 0, 128));
 	CFont::SetScale(0.48f, 1.12f);

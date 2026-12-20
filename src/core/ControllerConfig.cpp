@@ -1093,8 +1093,7 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonUp_All_Player_State
 
 void CControllerConfigManager::AffectPadFromKeyBoard()
 {
-	RsKeyCodes kc;
-	Input::TranslateShiftKeyUpDown(&kc);
+	Input::SendShiftKeys();
 
 	bool processdown = false;
 	if (!CPad::m_bMapPadOneToPadTwo && !FrontEndMenuManager.GetIsMenuActive())

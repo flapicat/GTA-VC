@@ -525,7 +525,7 @@ void CMenuManager::CentreMousePointer()
 	if (SCREEN_WIDTH * 0.5f != 0.0f && 0.0f != SCREEN_HEIGHT * 0.5f)
 	{
 		RwV2d pos = { SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 };
-		RsMouseSetPos(&pos);
+		Input::SetMousePos(&pos);
 	}
 }
 

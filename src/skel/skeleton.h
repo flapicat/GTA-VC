@@ -19,14 +19,6 @@ extern "C" {
 
 #define RSASSERTISTYPE(_f, _t) RSASSERT((!(_f)) || ((((const RwObject*)(_f))->type) == (_t)))
 
-enum RsInputDeviceType
-{
-	rsKEYBOARD,
-	rsMOUSE,
-	rsPAD
-};
-typedef enum RsInputDeviceType RsInputDeviceType;
-
 enum RsEventStatus
 {
 	rsEVENTERROR,
@@ -34,36 +26,6 @@ enum RsEventStatus
 	rsEVENTNOTPROCESSED
 };
 typedef enum RsEventStatus RsEventStatus;
-
-enum RsEvent
-{
-	rsLEFTBUTTONDOWN,
-	rsLEFTBUTTONUP,
-	rsMOUSEMOVE,
-	rsMOUSEWHEELMOVE,
-	rsRIGHTBUTTONDOWN,
-	rsRIGHTBUTTONUP,
-	rsKEYDOWN,
-	rsKEYUP,
-	rsPADBUTTONDOWN,
-	rsPADBUTTONUP,
-	rsPADANALOGUELEFT,
-	rsPADANALOGUELEFTRESET,
-	rsPADANALOGUERIGHT,
-	rsPADANALOGUERIGHTRESET,
-};
-
-typedef enum RsEvent RsEvent;
-
-typedef RsEventStatus (*RsInputEventHandler)(RsEvent event, void* param);
-
-typedef struct RsInputDevice RsInputDevice;
-struct RsInputDevice
-{
-	RsInputDeviceType inputDeviceType;
-	RwBool used;
-	RsInputEventHandler inputEventHandler;
-};
 
 typedef struct RsGlobalType RsGlobalType;
 struct RsGlobalType
@@ -75,11 +37,6 @@ struct RsGlobalType
 	RwInt32 maximumHeight;
 	RwInt32 maxFPS;
 	RwBool quit;
-
-
-	RsInputDevice keyboard;
-	RsInputDevice mouse;
-	RsInputDevice pad;
 };
 
 enum RsKeyCodes
@@ -201,33 +158,7 @@ typedef enum RsPadButtons RsPadButtons;
 
 extern RsGlobalType RsGlobal;
 
-extern RwBool AttachInputDevices();
-
-extern RsEventStatus RsKeyboardEventHandler(RsEvent event, void* param);
-extern RsEventStatus RsPadEventHandler(RsEvent event, void* param);
-
 extern RwBool RsInitialize();
-
-
-
-
-extern RwBool RsInputDeviceAttach(RsInputDeviceType inputDevice, RsInputEventHandler inputEventHandler);
-
-extern RwUInt32 RsTimer();
-
-extern void RsCameraShowRaster(RwCamera* camera);
-
-extern RwBool RsCameraBeginUpdate(RwCamera* camera);
-
-//TODO
-//extern void
-//RsMouseSetVisibility(RwBool visible);
-
-extern RwImage* RsGrabScreen(RwCamera* camera);
-
-extern void RsMouseSetPos(RwV2d* pos);
-
-
 
 #ifdef __cplusplus
 }

@@ -8,6 +8,7 @@
 #include "Pad.h"
 #include "ControllerConfig.h"
 #include "Frontend.h"
+#include "events.h"
 
 #include "Window.h"
 #include "Input.h"
@@ -175,16 +176,27 @@ void Input::OnKey(GLFWwindow* window, int key, int scancode, int action, int mod
 			s_RightShiftDown = action != GLFW_RELEASE;
 
 		if (action == GLFW_RELEASE)
-			RsKeyboardEventHandler(rsKEYUP, &ks);
+			SendKey(ks, false);
 		else if (action == GLFW_PRESS)
-			RsKeyboardEventHandler(rsKEYDOWN, &ks);
+			SendKey(ks, true);
 	}
 }
 
-void Input::TranslateShiftKeyUpDown(RsKeyCodes* rs)
+void Input::SendShiftKeys()
 {
-	RsKeyboardEventHandler(s_LeftShiftDown ? rsKEYDOWN : rsKEYUP, &(*rs = rsLSHIFT));
-	RsKeyboardEventHandler(s_RightShiftDown ? rsKEYDOWN : rsKEYUP, &(*rs = rsRSHIFT));
+	SendKey(rsLSHIFT, s_LeftShiftDown);
+	SendKey(rsRSHIFT, s_RightShiftDown);
+}
+
+void Input::SendKey(RsKeyCodes key, bool down)
+{
+	RsKeyStatus status;
+	status.keyCharCode = key;
+
+	if (down)
+		HandleKeyDown(&status);
+	else
+		HandleKeyUp(&status);
 }
 
 // ---- Mouse ----
@@ -442,7 +454,7 @@ void Input::CapturePad(RwInt32 padID)
 	RsPadButtonStatus bs;
 	bs.padID = padID;
 
-	RsPadEventHandler(rsPADBUTTONUP, (void*)&bs);
+	HandlePadButtonUp(&bs);
 
 	// Gamepad axes are guaranteed to return 0.0f if that particular gamepad doesn't have that axis.
 	// And that's really good for sticks, because gamepads return 0.0 for them when sticks are in released state.
@@ -457,8 +469,8 @@ void Input::CapturePad(RwInt32 padID)
 		if (CPad::m_bMapPadOneToPadTwo)
 			bs.padID = 1;
 
-		RsPadEventHandler(rsPADBUTTONUP, (void*)&bs);
-		RsPadEventHandler(rsPADBUTTONDOWN, (void*)&bs);
+		HandlePadButtonUp(&bs);
+		HandlePadButtonDown(&bs);
 	}
 
 	{

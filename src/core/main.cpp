@@ -8,6 +8,8 @@
 #include "rpanisot.h"
 
 #include "main.h"
+#include "platform.h"
+#include "Window.h"
 #include "CdStream.h"
 #include "General.h"
 #include "RwHelper.h"
@@ -166,7 +168,7 @@ bool DoRWStuffStartOfFrame(int16_t TopRed, int16_t TopGreen, int16_t TopBlue, in
 	CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 	RwCameraClear(Scene.camera, &TopColor.rwRGBA, CLEARMODE);
 
-	if (!RsCameraBeginUpdate(Scene.camera))
+	if (!Window::BeginFrame(Scene.camera))
 		return false;
 
 	CSprite2d::InitPerFrame();
@@ -184,7 +186,7 @@ bool DoRWStuffStartOfFrame_Horizon(int16_t TopRed, int16_t TopGreen, int16_t Top
 	CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 	RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
 
-	if (!RsCameraBeginUpdate(Scene.camera))
+	if (!Window::BeginFrame(Scene.camera))
 		return false;
 
 	TheCamera.m_viewMatrix.Update();
@@ -280,7 +282,7 @@ void DoFade()
 bool RwGrabScreen(RwCamera* camera, RwChar* filename)
 {
 	char temp[FILEMGR_PATH_SIZE + 255];
-	RwImage* pImage = RsGrabScreen(camera);
+	RwImage* pImage = psGrabScreen(camera);
 	bool result = true;
 
 	if (pImage == nullptr)
@@ -304,7 +306,7 @@ void DoRWStuffEndOfFrame()
 	CDebug::DebugDisplayTextBuffer();
 	FlushObrsPrintfs();
 	RwCameraEndUpdate(Scene.camera);
-	RsCameraShowRaster(Scene.camera);
+	Window::Present(Scene.camera);
 	char s[48];
 	if (CPad::GetPad(1)->GetLeftShockJustDown() || CPad::GetPad(0)->GetFJustDown(11))
 	{
@@ -1177,7 +1179,7 @@ void GameFrame()
 		CameraSize(Scene.camera, nullptr, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
 		CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 		RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
-		if (!RsCameraBeginUpdate(Scene.camera))
+		if (!Window::BeginFrame(Scene.camera))
 			goto popret;
 	}
 
@@ -1226,7 +1228,7 @@ void FrontendFrame()
 	CameraSize(Scene.camera, nullptr, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
 	CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 	RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
-	if (!RsCameraBeginUpdate(Scene.camera))
+	if (!Window::BeginFrame(Scene.camera))
 		return;
 
 	DefinedState(); // seems redundant, but breaks resolution change.

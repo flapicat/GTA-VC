@@ -11,7 +11,7 @@
 /*
  *****************************************************************************
  */
-static RsEventStatus HandleKeyDown(RsKeyStatus* keyStatus)
+RsEventStatus HandleKeyDown(RsKeyStatus* keyStatus)
 {
 	CPad* pad0 = CPad::GetPad(0);
 	CPad* pad1 = CPad::GetPad(1);
@@ -370,7 +370,7 @@ static RsEventStatus HandleKeyDown(RsKeyStatus* keyStatus)
 	return rsEVENTPROCESSED;
 }
 
-static RsEventStatus HandleKeyUp(RsKeyStatus* keyStatus)
+RsEventStatus HandleKeyUp(RsKeyStatus* keyStatus)
 {
 	CPad* pad0 = CPad::GetPad(0);
 	CPad* pad1 = CPad::GetPad(1);
@@ -731,34 +731,7 @@ static RsEventStatus HandleKeyUp(RsKeyStatus* keyStatus)
 /*
  *****************************************************************************
  */
-static RsEventStatus KeyboardHandler(RsEvent event, void* param)
-{
-	/*
-	 * ...then the application events, if necessary...
-	 */
-	switch (event)
-	{
-		case rsKEYDOWN:
-		{
-			return HandleKeyDown((RsKeyStatus*)param);
-		}
-
-		case rsKEYUP:
-		{
-			return HandleKeyUp((RsKeyStatus*)param);
-		}
-
-		default:
-		{
-			return rsEVENTNOTPROCESSED;
-		}
-	}
-}
-
-/*
- *****************************************************************************
- */
-static RsEventStatus HandlePadButtonDown(RsPadButtonStatus* padButtonStatus)
+RsEventStatus HandlePadButtonDown(RsPadButtonStatus* padButtonStatus)
 {
 	bool bPadTwo = false;
 	int32_t padNumber = padButtonStatus->padID;
@@ -791,7 +764,7 @@ static RsEventStatus HandlePadButtonDown(RsPadButtonStatus* padButtonStatus)
 /*
  *****************************************************************************
  */
-static RsEventStatus HandlePadButtonUp(RsPadButtonStatus* padButtonStatus)
+RsEventStatus HandlePadButtonUp(RsPadButtonStatus* padButtonStatus)
 {
 	bool bPadTwo = false;
 	int32_t padNumber = padButtonStatus->padID;
@@ -826,38 +799,3 @@ static RsEventStatus HandlePadButtonUp(RsPadButtonStatus* padButtonStatus)
 	return rsEVENTPROCESSED;
 }
 
-/*
- *****************************************************************************
- */
-static RsEventStatus PadHandler(RsEvent event, void* param)
-{
-	switch (event)
-	{
-		case rsPADBUTTONDOWN:
-		{
-			return HandlePadButtonDown((RsPadButtonStatus*)param);
-		}
-
-		case rsPADBUTTONUP:
-		{
-			return HandlePadButtonUp((RsPadButtonStatus*)param);
-		}
-
-		default:
-		{
-			return rsEVENTNOTPROCESSED;
-		}
-	}
-}
-
-/*
- *****************************************************************************
- */
-RwBool AttachInputDevices()
-{
-	RsInputDeviceAttach(rsKEYBOARD, KeyboardHandler);
-
-	RsInputDeviceAttach(rsPAD, PadHandler);
-
-	return TRUE;
-}
