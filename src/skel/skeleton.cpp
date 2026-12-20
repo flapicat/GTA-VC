@@ -14,8 +14,6 @@
 #include "Window.h"
 #include "Input.h"
 
-static RwBool DefaultVideoMode = TRUE;
-
 RsGlobalType RsGlobal;
 
 RwUInt32 RsTimer()
@@ -45,22 +43,6 @@ RwBool RsCameraBeginUpdate(RwCamera* camera)
 RwImage* RsGrabScreen(RwCamera* camera)
 {
 	return psGrabScreen(camera);
-}
-
-/*
- *****************************************************************************
- */
-RwBool RsRegisterImageLoader()
-{
-	return TRUE;
-}
-
-/*
- *****************************************************************************
- */
-static RwBool RsSetDebug()
-{
-	return TRUE;
 }
 
 /*
@@ -116,24 +98,8 @@ RwBool RsInputDeviceAttach(RsInputDeviceType inputDevice, RsInputEventHandler in
 /*
  *****************************************************************************
  */
-static RwBool rsCommandLine(RwChar* arg)
-{
-	RsEventHandler(rsFILELOAD, arg);
-
-	return TRUE;
-}
-
-/*
- *****************************************************************************
- */
 static RwBool rsPreInitCommandLine(RwChar* arg)
 {
-	if (!strcmp(arg, RWSTRING("-vms")))
-	{
-		DefaultVideoMode = FALSE;
-
-		return TRUE;
-	}
 	if (!strcmp(arg, RWSTRING("-animviewer")))
 	{
 		gbModelViewer = TRUE;
@@ -202,20 +168,9 @@ RsEventStatus RsEventHandler(RsEvent event, void* param)
 				result = (RsSelectDevice() ? rsEVENTPROCESSED : rsEVENTERROR);
 				break;
 
-			case rsCOMMANDLINE:
-				result = (rsCommandLine((RwChar*)param) ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
 			case rsPREINITCOMMANDLINE:
 				result = (rsPreInitCommandLine((RwChar*)param) ? rsEVENTPROCESSED : rsEVENTERROR);
 				break;
-			case rsINITDEBUG:
-				result = (RsSetDebug() ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-
-			case rsREGISTERIMAGELOADER:
-				result = (RsRegisterImageLoader() ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-
 			case rsRWTERMINATE:
 				RsRwTerminate();
 				result = (rsEVENTPROCESSED);
@@ -223,11 +178,6 @@ RsEventStatus RsEventHandler(RsEvent event, void* param)
 
 			case rsRWINITIALIZE:
 				result = (RsRwInitialize(param) ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-
-			case rsTERMINATE:
-				RsTerminate();
-				result = (rsEVENTPROCESSED);
 				break;
 
 			case rsINITIALIZE:
@@ -272,20 +222,10 @@ RwBool RsRwInitialize(void* displayID)
 	 * Start RenderWare...
 	 */
 
-	if (!RwEngineInit(psGetMemoryFunctions(), 0, rsRESOURCESDEFAULTARENASIZE))
+	if (!RwEngineInit(nullptr, 0, rsRESOURCESDEFAULTARENASIZE))
 	{
 		return (FALSE);
 	}
-
-	/*
-	 * Install any platform specific file systems...
-	 */
-	psInstallFileSystem();
-
-	/*
-	 * Initialize debug message handling...
-	 */
-	RsEventHandler(rsINITDEBUG, nullptr);
 
 	/*
 	 * Attach all plugins...
@@ -325,27 +265,10 @@ RwBool RsRwInitialize(void* displayID)
 		return (FALSE);
 	}
 
-	/*
-	 * Register loaders for an image with a particular file extension...
-	 */
-	RsEventHandler(rsREGISTERIMAGELOADER, nullptr);
-
-	psNativeTextureSupport();
-
 	RwTextureSetAutoMipmapping(TRUE);
 	RwTextureSetMipmapping(FALSE);
 
 	return TRUE;
-}
-
-/*
- *****************************************************************************
- */
-void RsTerminate()
-{
-	psTerminate();
-
-	return;
 }
 
 /*

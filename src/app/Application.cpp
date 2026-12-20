@@ -102,15 +102,6 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 	ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
 
 	/* 
-	 * Parse command line parameters (except program name) one at 
-	 * a time AFTER RenderWare initialization...
-	 */
-	for (i = 1; i < argc; i++)
-	{
-		RsEventHandler(rsCOMMANDLINE, argv[i]);
-	}
-
-	/* 
 	 * Force a camera resize event...
 	 */
 	{

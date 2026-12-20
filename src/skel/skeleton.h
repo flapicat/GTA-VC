@@ -235,7 +235,6 @@ extern RsEventStatus RsPadEventHandler(RsEvent event, void* param);
 
 extern RwBool RsInitialize();
 
-extern RwBool RsRegisterImageLoader();
 
 extern RwBool RsRwInitialize(void* param);
 
@@ -259,7 +258,6 @@ extern void RsMouseSetPos(RwV2d* pos);
 
 extern void RsRwTerminate();
 
-extern void RsTerminate();
 
 #ifdef __cplusplus
 }

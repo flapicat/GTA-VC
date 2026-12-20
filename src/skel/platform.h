@@ -12,18 +12,8 @@ extern "C" {
 extern RwUInt32 psTimer();
 
 extern RwBool psInitialize();
-extern void psTerminate();
 
 extern RwImage* psGrabScreen(RwCamera* camera);
-
-extern RwMemoryFunctions* psGetMemoryFunctions();
-
-/* install the platform specific file system */
-extern RwBool psInstallFileSystem();
-
-/* Handle native texture support */
-extern RwBool psNativeTextureSupport();
-
 
 extern void HandleExit();
 

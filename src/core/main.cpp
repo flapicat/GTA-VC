@@ -1194,9 +1194,6 @@ void Idle(void* arg)
 
 	SetLightsWithTimeOfDayColour(Scene.world);
 
-	if (arg == nullptr)
-		return;
-
 	PUSH_MEMID(MEMID_RENDER);
 
 	if (!FrontEndMenuManager.m_bMenuActive && TheCamera.GetScreenFadeStatus() != FADE_2)
