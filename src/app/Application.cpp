@@ -191,26 +191,26 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 	return true;
 }
 
-static const char* GetStateName(RwUInt32 state)
+static const char* GetStateName(GameState state)
 {
 	switch (state)
 	{
-		case GS_INIT_ONCE:
-			return "GS_INIT_ONCE";
-		case GS_INIT_FRONTEND:
-			return "GS_INIT_FRONTEND";
-		case GS_FRONTEND:
-			return "GS_FRONTEND";
-		case GS_INIT_PLAYING_GAME:
-			return "GS_INIT_PLAYING_GAME";
-		case GS_PLAYING_GAME:
-			return "GS_PLAYING_GAME";
+		case GameState::InitOnce:
+			return "InitOnce";
+		case GameState::InitFrontend:
+			return "InitFrontend";
+		case GameState::Frontend:
+			return "Frontend";
+		case GameState::InitPlaying:
+			return "InitPlaying";
+		case GameState::Playing:
+			return "Playing";
 		default:
 			return "?";
 	}
 }
 
-static void SetState(RwUInt32 state)
+static void SetState(GameState state)
 {
 	gGameState = state;
 	TRACE("gGameState = %s", GetStateName(state));
@@ -233,7 +233,7 @@ void Application::Shutdown()
 {
 	if (gbModelViewer)
 		CAnimViewer::Shutdown();
-	else if (gGameState == GS_PLAYING_GAME)
+	else if (gGameState == GameState::Playing)
 		CGame::ShutDown();
 
 	DMAudio.Terminate();
@@ -348,34 +348,34 @@ void Application::RestartGame()
 {
 	if (gbModelViewer)
 		CAnimViewer::Shutdown();
-	else if (gGameState == GS_PLAYING_GAME)
+	else if (gGameState == GameState::Playing)
 		CGame::ShutDown();
 
 	CTimer::Stop();
 
 	if (FrontEndMenuManager.m_bFirstTime == true)
-		SetState(GS_INIT_FRONTEND);
+		SetState(GameState::InitFrontend);
 	else
-		SetState(GS_INIT_PLAYING_GAME);
+		SetState(GameState::InitPlaying);
 }
 
 void Application::UpdateState()
 {
 	switch (gGameState)
 	{
-		case GS_INIT_ONCE:
+		case GameState::InitOnce:
 			InitOnce();
 			break;
-		case GS_INIT_FRONTEND:
+		case GameState::InitFrontend:
 			InitFrontend();
 			break;
-		case GS_FRONTEND:
+		case GameState::Frontend:
 			UpdateFrontend();
 			break;
-		case GS_INIT_PLAYING_GAME:
+		case GameState::InitPlaying:
 			InitPlaying();
 			break;
-		case GS_PLAYING_GAME:
+		case GameState::Playing:
 			UpdatePlaying();
 			break;
 	}
@@ -388,7 +388,7 @@ void Application::InitOnce()
 	if (!CGame::InitialiseOnceAfterRW())
 		RsGlobal.quit = TRUE;
 
-	SetState(GS_INIT_FRONTEND);
+	SetState(GameState::InitFrontend);
 }
 
 // Prepare the main menu shown at startup
@@ -406,7 +406,7 @@ void Application::InitFrontend()
 		FrontEndMenuManager.m_nDisplayVideoMode = GcurSelVM;
 	}
 
-	SetState(GS_FRONTEND);
+	SetState(GameState::Frontend);
 }
 
 // Main menu without a loaded game: wait for "New Game" or "Load Game"
@@ -416,13 +416,13 @@ void Application::UpdateFrontend()
 		RsEventHandler(rsFRONTENDIDLE, nullptr);
 
 	if (!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bWantToLoad)
-		SetState(GS_INIT_PLAYING_GAME);
+		SetState(GameState::InitPlaying);
 
 	if (FrontEndMenuManager.m_bWantToLoad)
 	{
 		InitialiseGame();
 		FrontEndMenuManager.m_bGameNotLoaded = false;
-		SetState(GS_PLAYING_GAME);
+		SetState(GameState::Playing);
 	}
 }
 
@@ -432,7 +432,7 @@ void Application::InitPlaying()
 	InitialiseGame();
 
 	FrontEndMenuManager.m_bGameNotLoaded = false;
-	SetState(GS_PLAYING_GAME);
+	SetState(GameState::Playing);
 }
 
 // One frame of the game, respecting the frame limiter

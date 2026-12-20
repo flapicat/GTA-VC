@@ -66,7 +66,7 @@ static psGlobalType PsGlobal;
 #define PSGLOBAL(var) (((psGlobalType*)(RsGlobal.ps))->var)
 
 size_t _dwMemAvailPhys;
-RwUInt32 gGameState;
+GameState gGameState;
 
 char gSelectedJoystickName[128] = "";
 
@@ -242,8 +242,8 @@ RwBool psInitialize()
 
 	_psInitializeVibration();
 
-	gGameState = GS_INIT_ONCE;
-	TRACE("gGameState = GS_INIT_ONCE");
+	gGameState = GameState::InitOnce;
+	TRACE("gGameState = InitOnce");
 	OSVERSIONINFO verInfo;
 	verInfo.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
 
@@ -1008,7 +1008,7 @@ void resizeCB(GLFWwindow* window, int width, int height)
 	*/
 	/* redraw window */
 
-	if (RwInitialised && gGameState == GS_PLAYING_GAME)
+	if (RwInitialised && gGameState == GameState::Playing)
 	{
 		RsEventHandler(rsIDLE, (void*)TRUE);
 	}

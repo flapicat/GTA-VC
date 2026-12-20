@@ -42,16 +42,15 @@ void joysChangeCB(int jid, int event);
 
 extern char gSelectedJoystickName[128];
 
-// Keep this order: Frontend.cpp checks 'gGameState > GS_INIT_ONCE'
-enum eGameState
+enum class GameState
 {
-	GS_INIT_ONCE = 0,
-	GS_INIT_FRONTEND,
-	GS_FRONTEND,
-	GS_INIT_PLAYING_GAME,
-	GS_PLAYING_GAME,
+	InitOnce,     // load what stays loaded for the whole run
+	InitFrontend, // prepare the startup main menu
+	Frontend,     // main menu, no game loaded
+	InitPlaying,  // load the world
+	Playing,      // in game
 };
-extern RwUInt32 gGameState;
+extern GameState gGameState;
 
 RwBool IsForegroundApp();
 

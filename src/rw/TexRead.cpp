@@ -39,7 +39,7 @@ RwTexture* RwTextureGtaStreamRead(RwStream* stream)
 	if (!READNATIVE(stream, &tex, size))
 		return nullptr;
 
-	if (gGameState == GS_INIT_PLAYING_GAME)
+	if (gGameState == GameState::InitPlaying)
 	{
 		texLoadTime = (texNumLoaded * texLoadTime + (float)CTimer::GetCurrentTimeInCycles() / (float)CTimer::GetCyclesPerMillisecond() - preloadTime) /
 		              (float)(texNumLoaded + 1);

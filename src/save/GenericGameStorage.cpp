@@ -1208,7 +1208,7 @@ bool SaveGameForPause(int type)
 		return false;
 	}
 	WaitForSave = 0;
-	if (gGameState != GS_PLAYING_GAME || (CTheScripts::bAlreadyRunningAMissionScript && type != SAVE_TYPE_QUICKSAVE_FOR_SCRIPT_ON_A_MISSION))
+	if (gGameState != GameState::Playing || (CTheScripts::bAlreadyRunningAMissionScript && type != SAVE_TYPE_QUICKSAVE_FOR_SCRIPT_ON_A_MISSION))
 	{
 		DisplaySaveResult(3, CStats::LastMissionPassedName);
 		return false;

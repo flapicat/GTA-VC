@@ -2904,11 +2904,11 @@ void CMenuManager::InitialiseChangedLanguageSettings()
 	if (m_bFrontEnd_ReloadObrTxtGxt)
 	{
 		m_bFrontEnd_ReloadObrTxtGxt = false;
-		if (gGameState > GS_INIT_ONCE)
+		if (gGameState != GameState::InitOnce)
 			CTimer::Stop();
 		TheText.Unload();
 		TheText.Load();
-		if (gGameState > GS_INIT_ONCE)
+		if (gGameState != GameState::InitOnce)
 			CTimer::Update();
 		CGame::frenchGame = false;
 		CGame::germanGame = false;
@@ -5198,7 +5198,7 @@ void CMenuManager::ProcessFileActions()
 		case MENUPAGE_LOADING_IN_PROGRESS:
 			if (MissionSkipLevel)
 			{
-				if (gGameState != GS_PLAYING_GAME)
+				if (gGameState != GameState::Playing)
 					DoSettingsBeforeStartingAGame();
 				RequestFrontEndShutDown();
 				break;
