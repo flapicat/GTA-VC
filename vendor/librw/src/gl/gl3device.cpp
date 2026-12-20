@@ -974,8 +974,15 @@ resetRenderState(void)
 	rwStateCache.stencilwritemask = 0xFFFFFFFF;
 	setGlRenderState(RWGL_STENCILWRITEMASK, 0xFFFFFFFF);
 
+	// This runs for every new GL context (also when the window is recreated for a
+	// video mode change), so forget what the old context had bound. Otherwise a new
+	// texture that reuses an old texture id, or a new raster allocated at an old
+	// raster's address, looks "already bound" and is never bound in the new context.
+	currentFramebuffer = 0;
 	activeTexture = -1;
 	for(int i = 0; i < MAXNUMSTAGES; i++){
+		boundTexture[i] = 0;
+		rwStateCache.texstage[i].raster = nil;
 		setActiveTexture(i);
 		bindTexture(whitetex);
 	}

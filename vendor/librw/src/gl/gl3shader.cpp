@@ -345,6 +345,10 @@ Shader::use(void)
 void
 Shader::destroy(void)
 {
+	// don't leave a dangling pointer: a new shader allocated at the same address
+	// would otherwise be treated as already in use
+	if(currentShader == this)
+		currentShader = nil;
 	glDeleteProgram(this->program);
 	rwFree(this->uniformLocations);
 	rwFree(this->serialNums);
