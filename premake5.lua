@@ -87,6 +87,7 @@ end
 local sourceDirs = {
 	"src",
 	"src/animation",
+	"src/app",
 	"src/audio",
 	"src/audio/eax",
 	"src/audio/oal",
