@@ -30,11 +30,9 @@
 #include "AnimViewer.h"
 #include "Font.h"
 #include "MemoryMgr.h"
- 
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
 
 #include "glfw.h"
+#include "Window.h"
 
 // Former WinMain locals, shared between Init, Run and Shutdown
 static RwInt32 argc;
@@ -87,40 +85,22 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 		RsEventHandler(rsPREINITCOMMANDLINE, argv[i]);
 	}
 
-	/*
-	 * Parameters to be used in RwEngineOpen / rsRWINITIALISE event
-	 */
-
-	openParams.width = RsGlobal.maximumWidth;
-	openParams.height = RsGlobal.maximumHeight;
-	openParams.windowtitle = RsGlobal.appName;
-	openParams.window = &PSGLOBAL(window);
-
 	ControlsManager.MakeControllerActionsBlank();
 	ControlsManager.InitDefaultControlConfiguration();
 
-	/* 
-	 * Initialize the 3D (RenderWare) components of the app...
-	 */
-	if (rsEVENTERROR == RsEventHandler(rsRWINITIALIZE, &openParams))
+	// Start RenderWare, which creates the window
+	if (!Window::Open())
 	{
 		RsEventHandler(rsTERMINATE, nullptr);
 
 		return false;
 	}
 
-	HWND wnd = glfwGetWin32Window(PSGLOBAL(window));
-
-	HICON icon = LoadIcon(instance, MAKEINTRESOURCE(IDI_MAIN_ICON));
-
-	SendMessage(wnd, WM_SETICON, ICON_BIG, (LPARAM)icon);
-	SendMessage(wnd, WM_SETICON, ICON_SMALL, (LPARAM)icon);
+	Window::SetIcon();
 
 	psPostRWinit();
 
 	ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
-
-	//	glfwSetWindowPos(PSGLOBAL(window), 0, 0);
 
 	/* 
 	 * Parse command line parameters (except program name) one at 
@@ -238,13 +218,13 @@ void Application::Shutdown()
 
 	DMAudio.Terminate();
 
-	_psFreeVideoModeList();
+	Window::FreeVideoModeNames();
 
 	/*
 	 * Tidy up the 3D (RenderWare) components of the application...
 	 */
 	_InputShutdownMouse();
-	centreMouseForDesktop();
+	Window::CenterCursorOnDesktop();
 	RsEventHandler(rsRWTERMINATE, nullptr);
 
 	/*
@@ -267,13 +247,13 @@ void Application::RunSession()
 {
 	BeginSession();
 
-	while (!RsGlobal.quit && !FrontEndMenuManager.m_bWantToRestart && !glfwWindowShouldClose(PSGLOBAL(window)))
+	while (!RsGlobal.quit && !FrontEndMenuManager.m_bWantToRestart && !Window::ShouldClose())
 	{
-		glfwPollEvents();
+		Window::PollEvents();
 
 		if (gbModelViewer)
 			TheModelViewer(); // This is TheModelViewerCore in LCS
-		else if (ForegroundApp)
+		else if (Window::IsForeground())
 			UpdateState();
 		else
 			TryReactivate();
@@ -310,7 +290,7 @@ void Application::TryReactivate()
 	if (RwCameraBeginUpdate(Scene.camera))
 	{
 		RwCameraEndUpdate(Scene.camera);
-		ForegroundApp = TRUE;
+		Window::SetForeground(true);
 		RsEventHandler(rsACTIVATE, (void*)TRUE);
 	}
 }
@@ -405,7 +385,7 @@ void Application::InitFrontend()
 // Main menu without a loaded game: wait for "New Game" or "Load Game"
 void Application::UpdateFrontend()
 {
-	if (!WindowIconified)
+	if (!Window::IsIconified())
 		RsEventHandler(rsFRONTENDIDLE, nullptr);
 
 	if (!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bWantToLoad)

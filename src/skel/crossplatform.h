@@ -26,8 +26,6 @@ extern DWORD _dwOperatingSystemVersion;
 
 typedef struct
 {
-	GLFWwindow* window;
-	RwBool fullScreen;
 	RwV2d lastMousePos;
 	double mouseWheel; // glfw doesn't cache it
 	bool cursorIsInWindow;
@@ -52,7 +50,6 @@ enum class GameState
 };
 extern GameState gGameState;
 
-RwBool IsForegroundApp();
 
 #ifndef MAX_PATH
 #define MAX_PATH 260

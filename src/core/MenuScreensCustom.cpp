@@ -3,6 +3,7 @@
 #include "crossplatform.h"
 #include "Renderer.h"
 #include "Frontend.h"
+#include "Window.h"
 #include "Font.h"
 #include "Camera.h"
 #include "main.h"
@@ -177,7 +178,7 @@ void MultiSamplingButtonPress(int8_t action)
 		if (FrontEndMenuManager.m_nDisplayMSAALevel != FrontEndMenuManager.m_nPrefsMSAALevel)
 		{
 			FrontEndMenuManager.m_nPrefsMSAALevel = FrontEndMenuManager.m_nDisplayMSAALevel;
-			_psSelectScreenVM(FrontEndMenuManager.m_nPrefsVideoMode);
+			Window::SetVideoMode(FrontEndMenuManager.m_nPrefsVideoMode);
 			DMAudio.ChangeMusicMode(MUSICMODE_FRONTEND);
 			DMAudio.Service();
 			FrontEndMenuManager.SetHelperText(0);
@@ -254,7 +255,7 @@ wchar* MultiSamplingDraw(bool* disabled, bool userHovering)
 const char* screenModes[] = { "FED_FLS", "FED_WND" };
 void ScreenModeAfterChange(int8_t before, int8_t after)
 {
-	_psSelectScreenVM(FrontEndMenuManager.m_nPrefsVideoMode); // apply same resolution
+	Window::SetVideoMode(FrontEndMenuManager.m_nPrefsVideoMode); // apply same resolution
 	DMAudio.ChangeMusicMode(MUSICMODE_FRONTEND);
 	DMAudio.Service();
 	FrontEndMenuManager.SetHelperText(0);

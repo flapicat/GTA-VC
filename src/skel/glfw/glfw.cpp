@@ -33,26 +33,12 @@ DWORD _dwOperatingSystemVersion;
 #include "MemoryMgr.h"
 
 #include "Application.h"
-
-// This is defined on project-level, via premake5 or cmake
+#include "Window.h"
 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
-rw::EngineOpenParams openParams;
-
-RwBool ForegroundApp = TRUE;
-RwBool WindowIconified = FALSE;
-
 RwBool RwInitialised = FALSE;
-
-static RwInt32 GcurSel = 0;
-RwInt32 GcurSelVM = 0;
-static RwInt32 desktopWidth = 0, desktopHeight = 0;
-
-static RwBool useDefault;
-
-static RwInt32 bestWndMode = -1;
 
 static psGlobalType PsGlobal;
 
@@ -85,34 +71,6 @@ const char* _psGetUserFilesFolder()
 	strcpy(szUserFiles, "userfiles");
 	_psCreateFolder(szUserFiles);
 	return szUserFiles;
-}
-
-/*
- *****************************************************************************
- */
-RwBool psCameraBeginUpdate(RwCamera* camera)
-{
-	if (!RwCameraBeginUpdate(Scene.camera))
-	{
-		ForegroundApp = FALSE;
-		RsEventHandler(rsACTIVATE, (void*)FALSE);
-		return FALSE;
-	}
-
-	return TRUE;
-}
-
-/*
- *****************************************************************************
- */
-void psCameraShowRaster(RwCamera* camera)
-{
-	if (FrontEndMenuManager.m_PrefsVsync || FrontEndMenuManager.m_bMenuActive)
-		RwCameraShowRaster(camera, PSGLOBAL(window), rwRASTERFLIPWAITVSYNC);
-	else
-		RwCameraShowRaster(camera, PSGLOBAL(window), rwRASTERFLIPDONTWAIT);
-
-	return;
 }
 
 /*
@@ -154,15 +112,15 @@ RwUInt32 psTimer()
 void psMouseSetPos(RwV2d* pos)
 {
 	int winw, winh;
-	glfwGetWindowSize(PSGLOBAL(window), &winw, &winh);
-	glfwSetCursorPos(PSGLOBAL(window), pos->x * (double)winw / RsGlobal.maximumWidth, pos->y * (double)winh / RsGlobal.maximumHeight);
+	glfwGetWindowSize(Window::GetNative(), &winw, &winh);
+	glfwSetCursorPos(Window::GetNative(), pos->x * (double)winw / RsGlobal.maximumWidth, pos->y * (double)winh / RsGlobal.maximumHeight);
 	FrontEndMenuManager.m_nMouseTempPosX = pos->x;
 	FrontEndMenuManager.m_nMouseTempPosY = pos->y;
 	FrontEndMenuManager.m_nMousePosX = pos->x;
 	FrontEndMenuManager.m_nMousePosY = pos->y;
 	FrontEndMenuManager.m_nMouseOldPosX = pos->x;
 	FrontEndMenuManager.m_nMouseOldPosY = pos->y;
-	if (glfwGetWindowAttrib(PSGLOBAL(window), GLFW_FOCUSED))
+	if (glfwGetWindowAttrib(Window::GetNative(), GLFW_FOCUSED))
 		PSGLOBAL(cursorIsInWindow) = true;
 
 	PSGLOBAL(lastMousePos.x) = (RwInt32)pos->x;
@@ -219,9 +177,7 @@ RwBool psInitialize()
 
 	RsGlobal.ps = &PsGlobal;
 
-	PsGlobal.fullScreen = FALSE;
 	PsGlobal.cursorIsInWindow = FALSE;
-	WindowIconified = FALSE;
 
 	PsGlobal.joy1id = -1;
 	PsGlobal.joy2id = -1;
@@ -301,240 +257,12 @@ void psTerminate()
 /*
  *****************************************************************************
  */
-static RwChar** _VMList;
-
-RwInt32 _psGetNumVideModes()
-{
-	return RwEngineGetNumVideoModes();
-}
-
-/*
- *****************************************************************************
- */
-RwBool _psFreeVideoModeList()
-{
-	RwInt32 numModes;
-	RwInt32 i;
-
-	numModes = _psGetNumVideModes();
-
-	if (_VMList == nullptr)
-		return TRUE;
-
-	for (i = 0; i < numModes; i++)
-	{
-		RwFree(_VMList[i]);
-	}
-
-	RwFree(_VMList);
-
-	_VMList = nullptr;
-
-	return TRUE;
-}
-
-/*
- *****************************************************************************
- */
-RwChar** _psGetVideoModeList()
-{
-	RwInt32 numModes;
-	RwInt32 i;
-
-	if (_VMList != nullptr)
-	{
-		return _VMList;
-	}
-
-	numModes = RwEngineGetNumVideoModes();
-
-	_VMList = (RwChar**)RwCalloc(numModes, sizeof(RwChar*));
-
-	for (i = 0; i < numModes; i++)
-	{
-		RwVideoMode vm;
-
-		RwEngineGetVideoModeInfo(&vm, i);
-
-		if (vm.flags & rwVIDEOMODEEXCLUSIVE)
-		{
-			_VMList[i] = (RwChar*)RwCalloc(100, sizeof(RwChar));
-			rwsprintf(_VMList[i], "%d X %d X %d", vm.width, vm.height, vm.depth);
-		}
-		else
-			_VMList[i] = nullptr;
-	}
-
-	return _VMList;
-}
-
-/*
- *****************************************************************************
- */
-void _psSelectScreenVM(RwInt32 videoMode)
-{
-	RwTexDictionarySetCurrent(nullptr);
-
-	FrontEndMenuManager.UnloadTextures();
-
-	if (!_psSetVideoMode(RwEngineGetCurrentSubSystem(), videoMode))
-	{
-		RsGlobal.quit = TRUE;
-
-		printf("ERROR: Failed to select new screen resolution\n");
-	}
-	else
-		FrontEndMenuManager.LoadAllTextures();
-}
-
-/*
- *****************************************************************************
- */
-
-RwBool IsForegroundApp()
-{
-	return !!ForegroundApp;
-}
-/*
- *****************************************************************************
- */
-RwBool psSelectDevice()
-{
-	RwVideoMode vm;
-
-	const GLFWvidmode* desktopMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-	if (desktopMode)
-	{
-		desktopWidth = desktopMode->width;
-		desktopHeight = desktopMode->height;
-	}
-
-	RwBool modeFound = FALSE;
-
-	if (!useDefault)
-	{
-		RwInt32 numSubSystems = RwEngineGetNumSubSystems();
-		if (!numSubSystems)
-			return FALSE;
-
-		/* Get the default selection */
-		GcurSel = RwEngineGetCurrentSubSystem();
-		if (FrontEndMenuManager.m_nPrefsSubsystem < numSubSystems)
-			GcurSel = FrontEndMenuManager.m_nPrefsSubsystem;
-	}
-
-	/* Set the driver to use the correct sub system */
-	if (!RwEngineSetSubSystem(GcurSel))
-	{
-		return FALSE;
-	}
-
-	FrontEndMenuManager.m_nPrefsSubsystem = GcurSel;
-
-	if (!useDefault)
-	{
-		if (FrontEndMenuManager.m_nPrefsWidth == 0 || FrontEndMenuManager.m_nPrefsHeight == 0 || FrontEndMenuManager.m_nPrefsDepth == 0)
-		{
-			const GLFWvidmode* mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-			FrontEndMenuManager.m_nPrefsWidth = mode->width;
-			FrontEndMenuManager.m_nPrefsHeight = mode->height;
-			FrontEndMenuManager.m_nPrefsDepth = 32;
-		}
-
-		// Find the videomode that best fits what we got from the settings file
-		bestWndMode = -1;
-		RwInt32 bestFsMode = -1;
-		RwInt32 firstFsMode = -1;
-		RwInt32 bestWidth = -1;
-		RwInt32 bestHeight = -1;
-		RwInt32 bestDepth = -1;
-		for (GcurSelVM = 0; GcurSelVM < RwEngineGetNumVideoModes(); GcurSelVM++)
-		{
-			RwEngineGetVideoModeInfo(&vm, GcurSelVM);
-
-			if (!(vm.flags & rwVIDEOMODEEXCLUSIVE))
-			{
-				bestWndMode = GcurSelVM;
-			}
-			else
-			{
-				if (firstFsMode < 0)
-					firstFsMode = GcurSelVM;
-				// try the largest one that isn't larger than what we wanted
-				if (vm.width >= bestWidth && vm.width <= FrontEndMenuManager.m_nPrefsWidth && vm.height >= bestHeight &&
-				    vm.height <= FrontEndMenuManager.m_nPrefsHeight && vm.depth >= bestDepth && vm.depth <= FrontEndMenuManager.m_nPrefsDepth)
-				{
-					bestWidth = vm.width;
-					bestHeight = vm.height;
-					bestDepth = vm.depth;
-					bestFsMode = GcurSelVM;
-				}
-			}
-		}
-
-		RwInt32 selectedFsMode = bestFsMode >= 0 ? bestFsMode : firstFsMode;
-		GcurSelVM = selectedFsMode;
-		if (GcurSelVM < 0 && FrontEndMenuManager.m_nPrefsWindowed)
-			GcurSelVM = bestWndMode;
-		if (GcurSelVM < 0)
-		{
-			printf("WARNING: Cannot find desired video mode, selecting device cancelled\n");
-			return FALSE;
-		}
-
-		if (selectedFsMode >= 0)
-		{
-			FrontEndMenuManager.m_nDisplayVideoMode = selectedFsMode;
-			FrontEndMenuManager.m_nPrefsVideoMode = FrontEndMenuManager.m_nDisplayVideoMode;
-		}
-
-		FrontEndMenuManager.m_nSelectedScreenMode = FrontEndMenuManager.m_nPrefsWindowed;
-	}
-
-	if (FrontEndMenuManager.m_nPrefsWindowed && bestWndMode < 0)
-	{
-		printf("WARNING: Cannot find windowed video mode, selecting device cancelled\n");
-		return FALSE;
-	}
-
-	RwEngineGetVideoModeInfo(&vm, GcurSelVM);
-
-	if ((!FrontEndMenuManager.m_nPrefsWindowed || (vm.flags & rwVIDEOMODEEXCLUSIVE)) && vm.width > 0 && vm.height > 0 && vm.depth > 0)
-	{
-		FrontEndMenuManager.m_nPrefsWidth = vm.width;
-		FrontEndMenuManager.m_nPrefsHeight = vm.height;
-		FrontEndMenuManager.m_nPrefsDepth = vm.depth;
-	}
-	if (FrontEndMenuManager.m_nPrefsWindowed)
-		GcurSelVM = bestWndMode;
-
-	if (!useDefault)
-		FrontEndMenuManager.m_nCurrOption = 0;
-
-	/* Set up the video mode and set the apps window
-	* dimensions to match */
-	if (!RwEngineSetVideoMode(GcurSelVM))
-	{
-		return FALSE;
-	}
-	RsGlobal.maximumWidth = FrontEndMenuManager.m_nPrefsWidth;
-	RsGlobal.maximumHeight = FrontEndMenuManager.m_nPrefsHeight;
-	RsGlobal.width = FrontEndMenuManager.m_nPrefsWidth;
-	RsGlobal.height = FrontEndMenuManager.m_nPrefsHeight;
-
-	PSGLOBAL(fullScreen) = !FrontEndMenuManager.m_nPrefsWindowed;
-
-	RwD3D8EngineSetMultiSamplingLevels(1 << FrontEndMenuManager.m_nPrefsMSAALevel);
-	return TRUE;
-}
 
 void keypressCB(GLFWwindow* window, int key, int scancode, int action, int mods);
-void resizeCB(GLFWwindow* window, int width, int height);
 void scrollCB(GLFWwindow* window, double xoffset, double yoffset);
 void cursorCB(GLFWwindow* window, double xpos, double ypos);
 void cursorEnterCB(GLFWwindow* window, int entered);
 void windowFocusCB(GLFWwindow* window, int focused);
-void windowIconifyCB(GLFWwindow* window, int iconified);
 void joysChangeCB(int jid, int event);
 
 bool IsThisJoystickBlacklisted(int i)
@@ -617,8 +345,8 @@ long _InputInitialiseMouse(bool exclusive)
 {
 	// Disabled = keep cursor centered and hide
 	lastCursorMode = exclusive ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_HIDDEN;
-	glfwSetInputMode(PSGLOBAL(window), GLFW_CURSOR, lastCursorMode);
-	if (exclusive && glfwGetWindowAttrib(PSGLOBAL(window), GLFW_FOCUSED))
+	glfwSetInputMode(Window::GetNative(), GLFW_CURSOR, lastCursorMode);
+	if (exclusive && glfwGetWindowAttrib(Window::GetNative(), GLFW_FOCUSED))
 		PSGLOBAL(cursorIsInWindow) = true;
 	return 0;
 }
@@ -626,13 +354,7 @@ long _InputInitialiseMouse(bool exclusive)
 void _InputShutdownMouse()
 {
 	lastCursorMode = GLFW_CURSOR_NORMAL;
-	glfwSetInputMode(PSGLOBAL(window), GLFW_CURSOR, lastCursorMode);
-}
-
-void centreMouseForDesktop()
-{
-	if (desktopWidth > 0 && desktopHeight > 0)
-		glfwSetCursorPos(PSGLOBAL(window), desktopWidth * 0.5, desktopHeight * 0.5);
+	glfwSetInputMode(Window::GetNative(), GLFW_CURSOR, lastCursorMode);
 }
 
 // Not "needs exclusive" on GLFW, but more like "needs to change mode"
@@ -641,72 +363,32 @@ bool _InputMouseNeedsExclusive()
 	// That was the cause of infamous mouse bug on Win.
 
 	RwVideoMode vm;
-	RwEngineGetVideoModeInfo(&vm, GcurSelVM);
+	RwEngineGetVideoModeInfo(&vm, Window::GetVideoMode());
 
 	// If windowed, free the cursor on menu(where this func. is called and DISABLED-HIDDEN transition is done accordingly)
 	// If it's fullscreen, be sure that it didn't stuck on HIDDEN.
 	return !(vm.flags & rwVIDEOMODEEXCLUSIVE) || lastCursorMode == GLFW_CURSOR_HIDDEN;
 }
 
+// Called every time RenderWare (re)created the window
 void psPostRWinit()
 {
-	RwVideoMode vm;
-	RwEngineGetVideoModeInfo(&vm, GcurSelVM);
-
-	glfwSetFramebufferSizeCallback(PSGLOBAL(window), resizeCB);
-	glfwSetKeyCallback(PSGLOBAL(window), keypressCB);
-	glfwSetScrollCallback(PSGLOBAL(window), scrollCB);
-	glfwSetCursorPosCallback(PSGLOBAL(window), cursorCB);
-	glfwSetCursorEnterCallback(PSGLOBAL(window), cursorEnterCB);
-	glfwSetWindowIconifyCallback(PSGLOBAL(window), windowIconifyCB);
-	glfwSetWindowFocusCallback(PSGLOBAL(window), windowFocusCB);
+	Window::InstallCallbacks();
+	glfwSetKeyCallback(Window::GetNative(), keypressCB);
+	glfwSetScrollCallback(Window::GetNative(), scrollCB);
+	glfwSetCursorPosCallback(Window::GetNative(), cursorCB);
+	glfwSetCursorEnterCallback(Window::GetNative(), cursorEnterCB);
+	glfwSetWindowFocusCallback(Window::GetNative(), windowFocusCB);
 	glfwSetJoystickCallback(joysChangeCB);
 
 	_InputInitialiseJoys();
 	_InputInitialiseMouse(false);
 
-	if (!(vm.flags & rwVIDEOMODEEXCLUSIVE))
-		glfwSetWindowSize(PSGLOBAL(window), RsGlobal.maximumWidth, RsGlobal.maximumHeight);
+	Window::ApplyWindowedSize();
 
 	// Make sure all keys are released
 	CPad::GetPad(0)->Clear(true);
 	CPad::GetPad(1)->Clear(true);
-}
-
-/*
- *****************************************************************************
- */
-RwBool _psSetVideoMode(RwInt32 subSystem, RwInt32 videoMode)
-{
-	RwInitialised = FALSE;
-
-	_InputShutdownMouse();
-	centreMouseForDesktop();
-	RsEventHandler(rsRWTERMINATE, nullptr);
-
-	GcurSel = subSystem;
-	GcurSelVM = videoMode;
-
-	useDefault = TRUE;
-
-	if (RsEventHandler(rsRWINITIALIZE, &openParams) == rsEVENTERROR)
-		return FALSE;
-
-	RwInitialised = TRUE;
-	useDefault = FALSE;
-
-	RwRect r;
-
-	r.x = 0;
-	r.y = 0;
-	r.w = RsGlobal.maximumWidth;
-	r.h = RsGlobal.maximumHeight;
-
-	RsEventHandler(rsCAMERASIZE, &r);
-
-	psPostRWinit();
-
-	return TRUE;
 }
 
 /*
@@ -920,38 +602,6 @@ void HandleExit()
 	}
 }
 
-void resizeCB(GLFWwindow* window, int width, int height)
-{
-	/*
-	* Handle event to ensure window contents are displayed during re-size
-	* as this can be disabled by the user, then if there is not enough
-	* memory things don't work.
-	*/
-	/* redraw window */
-
-	if (RwInitialised && gGameState == GameState::Playing)
-	{
-		RsEventHandler(rsIDLE, (void*)TRUE);
-	}
-
-	if (RwInitialised && height > 0 && width > 0)
-	{
-		RwRect r;
-
-		// TODO fix artifacts of resizing with mouse
-		RsGlobal.maximumHeight = height;
-		RsGlobal.maximumWidth = width;
-
-		r.x = 0;
-		r.y = 0;
-		r.w = width;
-		r.h = height;
-
-		RsEventHandler(rsCAMERASIZE, &r);
-	}
-	//	glfwSetWindowPos(window, 0, 0);
-}
-
 void scrollCB(GLFWwindow* window, double xoffset, double yoffset)
 {
 	PSGLOBAL(mouseWheel) = yoffset;
@@ -1122,7 +772,7 @@ void cursorCB(GLFWwindow* window, double xpos, double ypos)
 		return;
 
 	int winw, winh;
-	glfwGetWindowSize(PSGLOBAL(window), &winw, &winh);
+	glfwGetWindowSize(Window::GetNative(), &winw, &winh);
 	FrontEndMenuManager.m_nMouseTempPosX = xpos * ((double)RsGlobal.maximumWidth / winw);
 	FrontEndMenuManager.m_nMouseTempPosY = ypos * ((double)RsGlobal.maximumHeight / winh);
 }
@@ -1138,11 +788,6 @@ void windowFocusCB(GLFWwindow* window, int focused)
 		PSGLOBAL(cursorIsInWindow) = false;
 	else if (lastCursorMode == GLFW_CURSOR_DISABLED || glfwGetWindowAttrib(window, GLFW_HOVERED))
 		PSGLOBAL(cursorIsInWindow) = true;
-}
-
-void windowIconifyCB(GLFWwindow* window, int iconified)
-{
-	WindowIconified = !!iconified;
 }
 
 /*

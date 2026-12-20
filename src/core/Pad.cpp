@@ -2,6 +2,7 @@
 #include "common.h"
 #include "crossplatform.h"
 #include "platform.h"
+#include "Window.h"
 
 #include "Pad.h"
 #include "ControllerConfig.h"
@@ -775,7 +776,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp()
 
 	// It seems there is no way to get number of buttons on mouse, so assign all buttons if we have mouse.
 	double xpos = 1.0f, ypos;
-	glfwGetCursorPos(PSGLOBAL(window), &xpos, &ypos);
+	glfwGetCursorPos(Window::GetNative(), &xpos, &ypos);
 	if (xpos != 0.f)
 	{
 		state.MMB = true;
@@ -790,10 +791,10 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp()
 
 void CPad::UpdateMouse()
 {
-	if (IsForegroundApp() && PSGLOBAL(cursorIsInWindow))
+	if (Window::IsForeground() && PSGLOBAL(cursorIsInWindow))
 	{
 		double xpos = 1.0f, ypos;
-		glfwGetCursorPos(PSGLOBAL(window), &xpos, &ypos);
+		glfwGetCursorPos(Window::GetNative(), &xpos, &ypos);
 		if (xpos == 0.f)
 			return;
 
@@ -814,11 +815,11 @@ void CPad::UpdateMouse()
 			PCTempMouseControllerState.x = (float)(signX * (xpos - PSGLOBAL(lastMousePos.x)));
 			PCTempMouseControllerState.y = (float)(signy * (ypos - PSGLOBAL(lastMousePos.y)));
 		}
-		PCTempMouseControllerState.LMB = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_LEFT);
-		PCTempMouseControllerState.RMB = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_RIGHT);
-		PCTempMouseControllerState.MMB = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_MIDDLE);
-		PCTempMouseControllerState.MXB1 = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_4);
-		PCTempMouseControllerState.MXB2 = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_5);
+		PCTempMouseControllerState.LMB = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_LEFT);
+		PCTempMouseControllerState.RMB = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_RIGHT);
+		PCTempMouseControllerState.MMB = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_MIDDLE);
+		PCTempMouseControllerState.MXB1 = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_4);
+		PCTempMouseControllerState.MXB2 = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_5);
 		if (PSGLOBAL(mouseWheel) > 0)
 			PCTempMouseControllerState.WHEELUP = 1;
 		else if (PSGLOBAL(mouseWheel) < 0)

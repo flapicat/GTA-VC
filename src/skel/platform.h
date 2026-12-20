@@ -14,13 +14,9 @@ extern RwUInt32 psTimer();
 extern RwBool psInitialize();
 extern void psTerminate();
 
-extern void psCameraShowRaster(RwCamera* camera);
-extern RwBool psCameraBeginUpdate(RwCamera* camera);
 extern RwImage* psGrabScreen(RwCamera* camera);
 
 extern void psMouseSetPos(RwV2d* pos);
-
-extern RwBool psSelectDevice();
 
 extern RwMemoryFunctions* psGetMemoryFunctions();
 
@@ -38,15 +34,8 @@ extern void _InputInitialiseJoys();
 
 extern void HandleExit();
 
-extern void _psSelectScreenVM(RwInt32 videoMode);
-
 extern void InitialiseLanguage();
 
-extern RwBool _psSetVideoMode(RwInt32 subSystem, RwInt32 videoMode);
-
-extern RwChar** _psGetVideoModeList();
-
-extern RwInt32 _psGetNumVideModes();
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

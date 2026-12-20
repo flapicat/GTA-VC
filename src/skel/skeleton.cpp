@@ -11,6 +11,7 @@
 #include "platform.h"
 #include "main.h"
 #include "MemoryHeap.h"
+#include "Window.h"
 
 static RwBool DefaultVideoMode = TRUE;
 
@@ -26,9 +27,7 @@ RwUInt32 RsTimer()
  */
 void RsCameraShowRaster(RwCamera* camera)
 {
-	psCameraShowRaster(camera);
-
-	return;
+	Window::Present(camera);
 }
 
 /*
@@ -36,7 +35,7 @@ void RsCameraShowRaster(RwCamera* camera)
  */
 RwBool RsCameraBeginUpdate(RwCamera* camera)
 {
-	return psCameraBeginUpdate(camera);
+	return Window::BeginFrame(camera);
 }
 
 /*
@@ -78,7 +77,7 @@ void RsMouseSetPos(RwV2d* pos)
  */
 RwBool RsSelectDevice()
 {
-	return psSelectDevice();
+	return Window::SelectDevice();
 }
 
 /*

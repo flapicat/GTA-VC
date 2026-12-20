@@ -5,6 +5,7 @@
 #include "crossplatform.h"
 #include "platform.h"
 #include "Frontend.h"
+#include "Window.h"
 #include "Font.h"
 #include "Pad.h"
 #include "Text.h"
@@ -1164,7 +1165,7 @@ void CMenuManager::DrawStandardMenus(bool activeScreen)
 						rightText = TheText.Get(MousePointerStateHelper.bInvertVertically ? "FEM_OFF" : "FEM_ON");
 						break;
 					case MENUACTION_SCREENRES:
-						AsciiToUnicode(_psGetVideoModeList()[m_nDisplayVideoMode], unicodeTemp);
+						AsciiToUnicode(Window::GetVideoModeNames()[m_nDisplayVideoMode], unicodeTemp);
 						rightText = unicodeTemp;
 
 						if (!m_bGameNotLoaded)
@@ -4742,7 +4743,7 @@ void CMenuManager::ProcessUserInput(uint8_t goDown, uint8_t goUp, uint8_t option
 				if (m_nDisplayVideoMode != m_nPrefsVideoMode)
 				{
 					m_nPrefsVideoMode = m_nDisplayVideoMode;
-					_psSelectScreenVM(m_nPrefsVideoMode);
+					Window::SetVideoMode(m_nPrefsVideoMode);
 					DMAudio.ChangeMusicMode(MUSICMODE_FRONTEND);
 					DMAudio.Service();
 					CentreMousePointer();
@@ -4953,14 +4954,14 @@ void CMenuManager::ProcessUserInput(uint8_t goDown, uint8_t goUp, uint8_t option
 			case MENUACTION_SCREENRES:
 				if (m_bGameNotLoaded)
 				{
-					RwChar** videoMods = _psGetVideoModeList();
+					RwChar** videoMods = Window::GetVideoModeNames();
 					if (changeAmount > 0)
 					{
 						do
 						{
 							++m_nDisplayVideoMode;
 
-							if (m_nDisplayVideoMode >= _psGetNumVideModes())
+							if (m_nDisplayVideoMode >= Window::GetNumVideoModes())
 								m_nDisplayVideoMode = 0;
 						} while (!videoMods[m_nDisplayVideoMode]);
 					}
@@ -4971,7 +4972,7 @@ void CMenuManager::ProcessUserInput(uint8_t goDown, uint8_t goUp, uint8_t option
 							--m_nDisplayVideoMode;
 
 							if (m_nDisplayVideoMode < 0)
-								m_nDisplayVideoMode = _psGetNumVideModes() - 1;
+								m_nDisplayVideoMode = Window::GetNumVideoModes() - 1;
 						} while (!videoMods[m_nDisplayVideoMode]);
 					}
 				}
