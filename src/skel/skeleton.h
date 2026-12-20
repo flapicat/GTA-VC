@@ -37,45 +37,20 @@ typedef enum RsEventStatus RsEventStatus;
 
 enum RsEvent
 {
-	rsCAMERASIZE,
-	rsCOMMANDLINE,
-	rsFILELOAD,
-	rsINITDEBUG,
-	rsINPUTDEVICEATTACH,
 	rsLEFTBUTTONDOWN,
 	rsLEFTBUTTONUP,
 	rsMOUSEMOVE,
 	rsMOUSEWHEELMOVE,
-	rsPLUGINATTACH,
-	rsREGISTERIMAGELOADER,
 	rsRIGHTBUTTONDOWN,
 	rsRIGHTBUTTONUP,
-	_rs_13,
-	_rs_14,
-	_rs_15,
-	_rs_16,
-	_rs_17,
-	_rs_18,
-	_rs_19,
-	_rs_20,
-	rsRWINITIALIZE,
-	rsRWTERMINATE,
-	rsSELECTDEVICE,
-	rsINITIALIZE,
-	rsTERMINATE,
-	rsIDLE,
-	rsFRONTENDIDLE,
 	rsKEYDOWN,
 	rsKEYUP,
-	rsQUITAPP,
 	rsPADBUTTONDOWN,
 	rsPADBUTTONUP,
 	rsPADANALOGUELEFT,
 	rsPADANALOGUELEFTRESET,
 	rsPADANALOGUERIGHT,
 	rsPADANALOGUERIGHTRESET,
-	rsPREINITCOMMANDLINE,
-	rsACTIVATE,
 };
 
 typedef enum RsEvent RsEvent;
@@ -226,19 +201,15 @@ typedef enum RsPadButtons RsPadButtons;
 
 extern RsGlobalType RsGlobal;
 
-extern RsEventStatus AppEventHandler(RsEvent event, void* param);
 extern RwBool AttachInputDevices();
 
-extern RsEventStatus RsEventHandler(RsEvent event, void* param);
 extern RsEventStatus RsKeyboardEventHandler(RsEvent event, void* param);
 extern RsEventStatus RsPadEventHandler(RsEvent event, void* param);
 
 extern RwBool RsInitialize();
 
 
-extern RwBool RsRwInitialize(void* param);
 
-extern RwBool RsSelectDevice();
 
 extern RwBool RsInputDeviceAttach(RsInputDeviceType inputDevice, RsInputEventHandler inputEventHandler);
 
@@ -256,7 +227,6 @@ extern RwImage* RsGrabScreen(RwCamera* camera);
 
 extern void RsMouseSetPos(RwV2d* pos);
 
-extern void RsRwTerminate();
 
 
 #ifdef __cplusplus

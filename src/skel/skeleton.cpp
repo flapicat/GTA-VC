@@ -56,14 +56,6 @@ void RsMouseSetPos(RwV2d* pos)
 /*
  *****************************************************************************
  */
-RwBool RsSelectDevice()
-{
-	return Window::SelectDevice();
-}
-
-/*
- *****************************************************************************
- */
 RwBool RsInputDeviceAttach(RsInputDeviceType inputDevice, RsInputEventHandler inputEventHandler)
 {
 	switch (inputDevice)
@@ -98,20 +90,6 @@ RwBool RsInputDeviceAttach(RsInputDeviceType inputDevice, RsInputEventHandler in
 /*
  *****************************************************************************
  */
-static RwBool rsPreInitCommandLine(RwChar* arg)
-{
-	if (!strcmp(arg, RWSTRING("-animviewer")))
-	{
-		gbModelViewer = TRUE;
-
-		return TRUE;
-	}
-	return FALSE;
-}
-
-/*
- *****************************************************************************
- */
 RsEventStatus RsKeyboardEventHandler(RsEvent event, void* param)
 {
 	if (RsGlobal.keyboard.used)
@@ -133,142 +111,6 @@ RsEventStatus RsPadEventHandler(RsEvent event, void* param)
 	}
 
 	return rsEVENTNOTPROCESSED;
-}
-
-/*
- *****************************************************************************
- */
-RsEventStatus RsEventHandler(RsEvent event, void* param)
-{
-	RsEventStatus result;
-	RsEventStatus es;
-
-	/*
-	 * Give the application an opportunity to override any events...
-	 */
-	es = AppEventHandler(event, param);
-
-	/*
-	 * We never allow the app to replace the quit behaviour,
-	 * only to intercept...
-	 */
-	if (event == rsQUITAPP)
-	{
-		/*
-		 * Set the flag which causes the event loop to exit...
-		 */
-		RsGlobal.quit = TRUE;
-	}
-
-	if (es == rsEVENTNOTPROCESSED)
-	{
-		switch (event)
-		{
-			case rsSELECTDEVICE:
-				result = (RsSelectDevice() ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-
-			case rsPREINITCOMMANDLINE:
-				result = (rsPreInitCommandLine((RwChar*)param) ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-			case rsRWTERMINATE:
-				RsRwTerminate();
-				result = (rsEVENTPROCESSED);
-				break;
-
-			case rsRWINITIALIZE:
-				result = (RsRwInitialize(param) ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-
-			case rsINITIALIZE:
-				result = (RsInitialize() ? rsEVENTPROCESSED : rsEVENTERROR);
-				break;
-
-			default:
-				result = (es);
-				break;
-		}
-	}
-	else
-	{
-		result = (es);
-	}
-
-	return result;
-}
-
-/*
- *****************************************************************************
- */
-void RsRwTerminate()
-{
-	/* Close RenderWare */
-
-	RwEngineStop();
-	RwEngineClose();
-	RwEngineTerm();
-
-	return;
-}
-
-/*
- *****************************************************************************
- */
-RwBool RsRwInitialize(void* displayID)
-{
-	RwEngineOpenParams openParams;
-
-	/*
-	 * Start RenderWare...
-	 */
-
-	if (!RwEngineInit(nullptr, 0, rsRESOURCESDEFAULTARENASIZE))
-	{
-		return (FALSE);
-	}
-
-	/*
-	 * Attach all plugins...
-	 */
-	if (RsEventHandler(rsPLUGINATTACH, nullptr) == rsEVENTERROR)
-	{
-		return (FALSE);
-	}
-
-	/*
-	 * Attach input devices...
-	 */
-	if (RsEventHandler(rsINPUTDEVICEATTACH, nullptr) == rsEVENTERROR)
-	{
-		return (FALSE);
-	}
-
-	openParams.displayID = displayID;
-
-	if (!RwEngineOpen(&openParams))
-	{
-		RwEngineTerm();
-		return (FALSE);
-	}
-
-	if (RsEventHandler(rsSELECTDEVICE, displayID) == rsEVENTERROR)
-	{
-		RwEngineClose();
-		RwEngineTerm();
-		return (FALSE);
-	}
-
-	if (!RwEngineStart())
-	{
-		RwEngineClose();
-		RwEngineTerm();
-		return (FALSE);
-	}
-
-	RwTextureSetAutoMipmapping(TRUE);
-	RwTextureSetMipmapping(FALSE);
-
-	return TRUE;
 }
 
 /*

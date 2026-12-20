@@ -5445,7 +5445,7 @@ void CMenuManager::WaitForUserCD()
 	if (CPad::GetPad(0)->GetEscapeJustDown())
 	{
 		m_bQuitGameNoCD = true;
-		RsEventHandler(rsQUITAPP, nullptr);
+		RsGlobal.quit = TRUE;
 	}
 }
 
@@ -5474,7 +5474,7 @@ void CMenuManager::DrawQuitGameScreen()
 
 	splash->Draw(CRect(MENU_X_LEFT_ALIGNED(0.f), 0, MENU_X_RIGHT_ALIGNED(0.f), SCREEN_HEIGHT), CRGBA(255, 255, 255, alpha));
 	if (alpha == 255 && exitSignalTimer == 150)
-		RsEventHandler(rsQUITAPP, nullptr);
+		RsGlobal.quit = TRUE;
 
 	m_bShowMouse = false;
 	m_AllowNavigation = false;

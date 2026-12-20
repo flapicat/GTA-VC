@@ -156,6 +156,7 @@ void DebugMenuEntrySetWrap(MenuEntry* e, bool wrap);
 void DebugMenuEntrySetStrings(MenuEntry* e, const char** strings);
 void DebugMenuEntrySetAddress(MenuEntry* e, void* addr);
 void DebugMenuInit();
+void DebugMenuPopulate(); // in re3.cpp
 void DebugMenuShutdown();
 void DebugMenuProcess();
 void DebugMenuRender();

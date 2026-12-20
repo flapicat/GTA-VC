@@ -32,6 +32,11 @@ bool DoRWStuffStartOfFrame_Horizon(int16_t TopRed, int16_t TopGreen, int16_t Top
 void DoRWStuffEndOfFrame();
 void PreAllocateRwObjects();
 void InitialiseGame();
+void GameFrame();
+void FrontendFrame();
+
+extern bool bDisplayNumOfAtomicsRendered;
+extern bool bDisplayPosn;
 void LoadingScreen(const char* str1, const char* str2, const char* splashscreen);
 void LoadingIslandScreen(const char* levelName);
 CSprite2d* LoadSplash(const char* name);

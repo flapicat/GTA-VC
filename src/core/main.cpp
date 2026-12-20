@@ -108,7 +108,6 @@ void GameInit();
 void SystemInit();
 void TheGame();
 
-void DebugMenuPopulate();
 
 bool gbPrintMemoryUsage;
 
@@ -312,91 +311,6 @@ void DoRWStuffEndOfFrame()
 		sprintf(s, "screen_%011lld.png", time(nullptr));
 		RwGrabScreen(Scene.camera, s);
 	}
-}
-
-static RwBool PluginAttach()
-{
-	if (!RpWorldPluginAttach())
-	{
-		printf("Couldn't attach world plugin\n");
-
-		return FALSE;
-	}
-
-	if (!RpSkinPluginAttach())
-	{
-		printf("Couldn't attach RpSkin plugin\n");
-
-		return FALSE;
-	}
-	if (!RpHAnimPluginAttach())
-	{
-		printf("Couldn't attach RpHAnim plugin\n");
-
-		return FALSE;
-	}
-
-	if (!NodeNamePluginAttach())
-	{
-		printf("Couldn't attach node name plugin\n");
-
-		return FALSE;
-	}
-
-	if (!CVisibilityPlugins::PluginAttach())
-	{
-		printf("Couldn't attach visibility plugins\n");
-
-		return FALSE;
-	}
-
-	if (!RpAnimBlendPluginAttach())
-	{
-		printf("Couldn't attach RpAnimBlend plugin\n");
-
-		return FALSE;
-	}
-
-	if (!RpMatFXPluginAttach())
-	{
-		printf("Couldn't attach RpMatFX plugin\n");
-
-		return FALSE;
-	}
-	RpAnisotPluginAttach();
-	CustomPipes::CustomPipeRegister();
-
-	return TRUE;
-}
-
-static RwBool Initialise3D(void* param)
-{
-	PUSH_MEMID(MEMID_RENDER);
-
-	VarConsole.Add("Display number of atomics rendered", &bDisplayNumOfAtomicsRendered, true);
-	VarConsole.Add("Display posn and framerate", &bDisplayPosn, true);
-
-	if (RsRwInitialize(param))
-	{
-		POP_MEMID();
-
-		DebugMenuInit();
-		DebugMenuPopulate();
-		return CGame::InitialiseRenderWare();
-	}
-	POP_MEMID();
-
-	return (FALSE);
-}
-
-static void Terminate3D()
-{
-	CGame::ShutdownRenderWare();
-	DebugMenuShutdown();
-
-	RsRwTerminate();
-
-	return;
 }
 
 CSprite2d splash;
@@ -1159,7 +1073,8 @@ void Render2dStuffAfterFade()
 	POP_RENDERGROUP();
 }
 
-void Idle(void* arg)
+// One frame in game: update the world, then render it
+void GameFrame()
 {
 	CTimer::Update();
 
@@ -1294,7 +1209,8 @@ popret:
 	POP_MEMID(); // MEMID_RENDER
 }
 
-void FrontendIdle()
+// One frame of the main menu while no game is loaded
+void FrontendFrame()
 {
 	CDraw::CalculateAspectRatio();
 	CTimer::Update();
@@ -1325,82 +1241,6 @@ void InitialiseGame()
 {
 	LoadingScreen(nullptr, nullptr, "loadsc0");
 	CGame::Initialise("DATA\\GTA_VC.DAT");
-}
-
-RsEventStatus AppEventHandler(RsEvent event, void* param)
-{
-	switch (event)
-	{
-		case rsINITIALIZE:
-		{
-			CGame::InitialiseOnceBeforeRW();
-			return RsInitialize() ? rsEVENTPROCESSED : rsEVENTERROR;
-		}
-
-		case rsCAMERASIZE:
-		{
-			CameraSize(Scene.camera, (RwRect*)param, SCREEN_VIEWWINDOW, DEFAULT_ASPECT_RATIO);
-
-			return rsEVENTPROCESSED;
-		}
-
-		case rsRWINITIALIZE:
-		{
-			return Initialise3D(param) ? rsEVENTPROCESSED : rsEVENTERROR;
-		}
-
-		case rsRWTERMINATE:
-		{
-			Terminate3D();
-
-			return rsEVENTPROCESSED;
-		}
-
-		case rsTERMINATE:
-		{
-			CGame::FinalShutdown();
-
-			return rsEVENTPROCESSED;
-		}
-
-		case rsPLUGINATTACH:
-		{
-			return PluginAttach() ? rsEVENTPROCESSED : rsEVENTERROR;
-		}
-
-		case rsINPUTDEVICEATTACH:
-		{
-			AttachInputDevices();
-
-			return rsEVENTPROCESSED;
-		}
-
-		case rsIDLE:
-		{
-			Idle(param);
-
-			return rsEVENTPROCESSED;
-		}
-
-		case rsFRONTENDIDLE:
-		{
-			FrontendIdle();
-
-			return rsEVENTPROCESSED;
-		}
-
-		case rsACTIVATE:
-		{
-			param ? DMAudio.ReacquireDigitalHandle() : DMAudio.ReleaseDigitalHandle();
-
-			return rsEVENTPROCESSED;
-		}
-
-		default:
-		{
-			return rsEVENTNOTPROCESSED;
-		}
-	}
 }
 
 void TheModelViewer()

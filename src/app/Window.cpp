@@ -6,6 +6,8 @@
 
 #include "main.h"
 #include "Frontend.h"
+#include "DMAudio.h"
+#include "RwHelper.h"
 #include "resource.h"
 
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -13,6 +15,7 @@
 
 #include "glfw.h"
 #include "Window.h"
+#include "Engine.h"
 #include "Input.h"
 
 bool Window::Open()
@@ -22,7 +25,7 @@ bool Window::Open()
 	s_OpenParams.windowtitle = RsGlobal.appName;
 	s_OpenParams.window = &s_Native;
 
-	return RsEventHandler(rsRWINITIALIZE, &s_OpenParams) != rsEVENTERROR;
+	return Engine::Start(&s_OpenParams);
 }
 
 bool Window::SelectDevice()
@@ -207,27 +210,20 @@ bool Window::Reopen(RwInt32 subSystem, RwInt32 videoMode)
 
 	Input::ReleaseMouse();
 	CenterCursorOnDesktop();
-	RsEventHandler(rsRWTERMINATE, nullptr);
+	Engine::Stop();
 
 	s_SubSystem = subSystem;
 	s_VideoMode = videoMode;
 
 	s_Reopening = true;
 
-	if (RsEventHandler(rsRWINITIALIZE, &s_OpenParams) == rsEVENTERROR)
+	if (!Engine::Start(&s_OpenParams))
 		return false;
 
 	RwInitialised = TRUE;
 	s_Reopening = false;
 
-	RwRect r;
-
-	r.x = 0;
-	r.y = 0;
-	r.w = RsGlobal.maximumWidth;
-	r.h = RsGlobal.maximumHeight;
-
-	RsEventHandler(rsCAMERASIZE, &r);
+	ResizeCamera(RsGlobal.maximumWidth, RsGlobal.maximumHeight);
 
 	OnCreated();
 
@@ -297,7 +293,7 @@ bool Window::BeginFrame(RwCamera* camera)
 	if (!RwCameraBeginUpdate(camera))
 	{
 		s_Foreground = false;
-		RsEventHandler(rsACTIVATE, (void*)FALSE);
+		DMAudio.ReleaseDigitalHandle();
 		return false;
 	}
 
@@ -312,6 +308,18 @@ void Window::Present(RwCamera* camera)
 		RwCameraShowRaster(camera, s_Native, rwRASTERFLIPDONTWAIT);
 }
 
+void Window::ResizeCamera(RwInt32 width, RwInt32 height)
+{
+	RwRect r;
+
+	r.x = 0;
+	r.y = 0;
+	r.w = width;
+	r.h = height;
+
+	CameraSize(Scene.camera, &r, SCREEN_VIEWWINDOW, DEFAULT_ASPECT_RATIO);
+}
+
 void Window::CenterCursorOnDesktop()
 {
 	if (s_DesktopWidth > 0 && s_DesktopHeight > 0)
@@ -323,23 +331,16 @@ void Window::OnResize(GLFWwindow* window, int width, int height)
 	// Redraw while resizing, so the window contents stay visible
 	if (RwInitialised && gGameState == GameState::Playing)
 	{
-		RsEventHandler(rsIDLE, (void*)TRUE);
+		GameFrame();
 	}
 
 	if (RwInitialised && height > 0 && width > 0)
 	{
-		RwRect r;
-
 		// TODO fix artifacts of resizing with mouse
 		RsGlobal.maximumHeight = height;
 		RsGlobal.maximumWidth = width;
 
-		r.x = 0;
-		r.y = 0;
-		r.w = width;
-		r.h = height;
-
-		RsEventHandler(rsCAMERASIZE, &r);
+		ResizeCamera(width, height);
 	}
 }
 

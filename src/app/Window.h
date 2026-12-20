@@ -38,6 +38,8 @@ public:
 	static bool IsForeground() { return s_Foreground; }
 	static void SetForeground(bool foreground) { s_Foreground = foreground; }
 
+	// Fit the RenderWare camera to a new window size
+	static void ResizeCamera(RwInt32 width, RwInt32 height);
 	static void CenterCursorOnDesktop();
 
 private:

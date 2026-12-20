@@ -33,6 +33,7 @@
 
 #include "glfw.h"
 #include "Window.h"
+#include "Engine.h"
 #include "Input.h"
 
 // Former WinMain locals, shared between Init, Run and Shutdown
@@ -57,11 +58,9 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 
 	RwInt32 i;
 
-	/* 
-	 * Initialize the platform independent data.
-	 * This will in turn initialize the platform specific data...
-	 */
-	if (RsEventHandler(rsINITIALIZE, nullptr) == rsEVENTERROR)
+	// Game data that doesn't need RenderWare, then RsGlobal defaults and the platform (language, settings, ...)
+	CGame::InitialiseOnceBeforeRW();
+	if (!RsInitialize())
 	{
 		return false;
 	}
@@ -77,13 +76,11 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 	 */
 	argv = CommandLineToArgv(cmdLine, &argc);
 
-	/* 
-	 * Parse command line parameters (except program name) one at 
-	 * a time BEFORE RenderWare initialization...
-	 */
+	// Command line parameters (except program name), before RenderWare starts
 	for (i = 1; i < argc; i++)
 	{
-		RsEventHandler(rsPREINITCOMMANDLINE, argv[i]);
+		if (!strcmp(argv[i], "-animviewer"))
+			gbModelViewer = TRUE;
 	}
 
 	ControlsManager.MakeControllerActionsBlank();
@@ -92,7 +89,7 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 	// Start RenderWare, which creates the window
 	if (!Window::Open())
 	{
-		RsEventHandler(rsTERMINATE, nullptr);
+		CGame::FinalShutdown();
 
 		return false;
 	}
@@ -101,19 +98,8 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 
 	ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
 
-	/* 
-	 * Force a camera resize event...
-	 */
-	{
-		RwRect r;
+	Window::ResizeCamera(RsGlobal.maximumWidth, RsGlobal.maximumHeight);
 
-		r.x = 0;
-		r.y = 0;
-		r.w = RsGlobal.maximumWidth;
-		r.h = RsGlobal.maximumHeight;
-
-		RsEventHandler(rsCAMERASIZE, &r);
-	}
 	SystemParametersInfo(SPI_SETPOWEROFFACTIVE, FALSE, nullptr, SPIF_SENDCHANGE);
 	SystemParametersInfo(SPI_SETLOWPOWERACTIVE, FALSE, nullptr, SPIF_SENDCHANGE);
 
@@ -215,12 +201,9 @@ void Application::Shutdown()
 	 */
 	Input::ReleaseMouse();
 	Window::CenterCursorOnDesktop();
-	RsEventHandler(rsRWTERMINATE, nullptr);
+	Engine::Stop();
 
-	/*
-	 * Free the platform dependent data...
-	 */
-	RsEventHandler(rsTERMINATE, nullptr);
+	CGame::FinalShutdown();
 
 	/* 
 	 * Free the argv strings...
@@ -281,7 +264,7 @@ void Application::TryReactivate()
 	{
 		RwCameraEndUpdate(Scene.camera);
 		Window::SetForeground(true);
-		RsEventHandler(rsACTIVATE, (void*)TRUE);
+		DMAudio.ReacquireDigitalHandle();
 	}
 }
 
@@ -376,7 +359,7 @@ void Application::InitFrontend()
 void Application::UpdateFrontend()
 {
 	if (!Window::IsIconified())
-		RsEventHandler(rsFRONTENDIDLE, nullptr);
+		FrontendFrame();
 
 	if (!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bWantToLoad)
 		SetState(GameState::InitPlaying);
@@ -405,6 +388,6 @@ void Application::UpdatePlaying()
 	if (RwInitialised)
 	{
 		if (!FrontEndMenuManager.m_PrefsFrameLimiter || (1000.0f / (float)RsGlobal.maxFPS) < ms)
-			RsEventHandler(rsIDLE, (void*)TRUE);
+			GameFrame();
 	}
 }
