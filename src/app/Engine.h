@@ -12,4 +12,7 @@ public:
 private:
 	static bool Open(rw::EngineOpenParams* openParams);
 	static bool AttachPlugins();
+
+private:
+	inline static bool s_PostFXWasOpen = false;
 };

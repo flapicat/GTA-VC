@@ -14,6 +14,7 @@
 #include "debugmenu.h"
 #include "VarConsole.h"
 #include "MemoryHeap.h"
+#include "postfx.h"
 
 #include "Window.h"
 #include "Engine.h"
@@ -31,7 +32,12 @@ bool Engine::Start(rw::EngineOpenParams* openParams)
 
 		DebugMenuInit();
 		DebugMenuPopulate();
-		return CGame::InitialiseRenderWare();
+		if (!CGame::InitialiseRenderWare())
+			return false;
+
+		if (s_PostFXWasOpen)
+			CPostFX::Open(Scene.camera);
+		return true;
 	}
 	POP_MEMID();
 
@@ -40,6 +46,13 @@ bool Engine::Start(rw::EngineOpenParams* openParams)
 
 void Engine::Stop()
 {
+	// CPostFX's screen buffers and shaders belong to the GL context that is about to be destroyed,
+	// so free them now. Left open, CPostFX::Open would free them later, inside the new context,
+	// and delete whatever got the same GL ids there (the font textures: black menu text after
+	// switching to windowed mode). Start() opens CPostFX again.
+	s_PostFXWasOpen = CPostFX::pFrontBuffer != nullptr;
+	CPostFX::Close();
+
 	CGame::ShutdownRenderWare();
 	DebugMenuShutdown();
 
