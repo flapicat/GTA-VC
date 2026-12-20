@@ -150,8 +150,10 @@ bool Window::SelectDevice()
 }
 
 // Called every time RenderWare (re)created the window
+// (changing the video mode creates a new window, so the icon has to be set again too)
 void Window::OnCreated()
 {
+	SetIcon();
 	InstallCallbacks();
 	Input::Init();
 	ApplyWindowedSize();

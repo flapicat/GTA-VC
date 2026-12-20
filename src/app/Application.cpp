@@ -97,8 +97,6 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 		return false;
 	}
 
-	Window::SetIcon();
-
 	Window::OnCreated();
 
 	ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
