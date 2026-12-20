@@ -13,6 +13,7 @@
 
 #include "glfw.h"
 #include "Window.h"
+#include "Input.h"
 
 bool Window::Open()
 {
@@ -148,6 +149,15 @@ bool Window::SelectDevice()
 	return true;
 }
 
+// Called every time RenderWare (re)created the window
+void Window::OnCreated()
+{
+	InstallCallbacks();
+	Input::Init();
+	ApplyWindowedSize();
+	Input::ReleaseAllKeys(); // make sure all keys are released
+}
+
 void Window::InstallCallbacks()
 {
 	glfwSetFramebufferSizeCallback(s_Native, OnResize);
@@ -193,7 +203,7 @@ bool Window::Reopen(RwInt32 subSystem, RwInt32 videoMode)
 {
 	RwInitialised = FALSE;
 
-	_InputShutdownMouse();
+	Input::ReleaseMouse();
 	CenterCursorOnDesktop();
 	RsEventHandler(rsRWTERMINATE, nullptr);
 
@@ -217,7 +227,7 @@ bool Window::Reopen(RwInt32 subSystem, RwInt32 videoMode)
 
 	RsEventHandler(rsCAMERASIZE, &r);
 
-	psPostRWinit();
+	OnCreated();
 
 	return true;
 }

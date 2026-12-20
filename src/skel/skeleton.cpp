@@ -12,6 +12,7 @@
 #include "main.h"
 #include "MemoryHeap.h"
 #include "Window.h"
+#include "Input.h"
 
 static RwBool DefaultVideoMode = TRUE;
 
@@ -67,9 +68,7 @@ static RwBool RsSetDebug()
  */
 void RsMouseSetPos(RwV2d* pos)
 {
-	psMouseSetPos(pos);
-
-	return;
+	Input::SetMousePos(pos);
 }
 
 /*

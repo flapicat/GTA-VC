@@ -4,6 +4,7 @@
 #include "Renderer.h"
 #include "Frontend.h"
 #include "Window.h"
+#include "Input.h"
 #include "Font.h"
 #include "Camera.h"
 #include "main.h"
@@ -289,22 +290,22 @@ wchar* DetectJoystickDraw(bool* disabled, bool userHovering)
 			}
 		}
 
-		if (found != -1 && PSGLOBAL(joy1id) != found)
+		if (found != -1 && Input::GetJoystickId(0) != found)
 		{
-			if (PSGLOBAL(joy1id) != -1 && PSGLOBAL(joy1id) != found)
-				PSGLOBAL(joy2id) = PSGLOBAL(joy1id);
+			if (Input::GetJoystickId(0) != -1 && Input::GetJoystickId(0) != found)
+				Input::SetJoystickId(1, Input::GetJoystickId(0));
 			else
-				PSGLOBAL(joy2id) = -1;
+				Input::SetJoystickId(1, -1);
 
-			strcpy(gSelectedJoystickName, joyname);
-			PSGLOBAL(joy1id) = found;
+			strcpy(Input::GetJoystickName(), joyname);
+			Input::SetJoystickId(0, found);
 			cachedButtonNum = numButtons;
 		}
 	}
-	if (PSGLOBAL(joy1id) == -1)
+	if (Input::GetJoystickId(0) == -1)
 		AsciiToUnicode("Not found", selectedJoystickUnicode);
 	else
-		AsciiToUnicode(gSelectedJoystickName, selectedJoystickUnicode);
+		AsciiToUnicode(Input::GetJoystickName(), selectedJoystickUnicode);
 
 	return selectedJoystickUnicode;
 }

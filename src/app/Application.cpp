@@ -33,6 +33,7 @@
 
 #include "glfw.h"
 #include "Window.h"
+#include "Input.h"
 
 // Former WinMain locals, shared between Init, Run and Shutdown
 static RwInt32 argc;
@@ -98,7 +99,7 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 
 	Window::SetIcon();
 
-	psPostRWinit();
+	Window::OnCreated();
 
 	ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
 
@@ -166,7 +167,7 @@ bool Application::Init(HINSTANCE instance, CMDSTR cmdLine)
 
 	SetErrorMode(SEM_FAILCRITICALERRORS);
 
-	initkeymap();
+	Input::InitKeymap();
 
 	return true;
 }
@@ -223,7 +224,7 @@ void Application::Shutdown()
 	/*
 	 * Tidy up the 3D (RenderWare) components of the application...
 	 */
-	_InputShutdownMouse();
+	Input::ReleaseMouse();
 	Window::CenterCursorOnDesktop();
 	RsEventHandler(rsRWTERMINATE, nullptr);
 

@@ -24,22 +24,6 @@ extern DWORD _dwOperatingSystemVersion;
 #define fcaseopen fopen
 #define caserename rename
 
-typedef struct
-{
-	RwV2d lastMousePos;
-	double mouseWheel; // glfw doesn't cache it
-	bool cursorIsInWindow;
-	RwInt8 joy1id;
-	RwInt8 joy2id;
-} psGlobalType;
-
-#define PSGLOBAL(var) (((psGlobalType*)(RsGlobal.ps))->var)
-
-void CapturePad(RwInt32 padID);
-void joysChangeCB(int jid, int event);
-
-extern char gSelectedJoystickName[128];
-
 enum class GameState
 {
 	InitOnce,     // load what stays loaded for the whole run

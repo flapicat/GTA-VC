@@ -6,6 +6,7 @@
 #include "platform.h"
 #include "Frontend.h"
 #include "Window.h"
+#include "Input.h"
 #include "Font.h"
 #include "Pad.h"
 #include "Text.h"
@@ -4829,10 +4830,10 @@ void CMenuManager::ProcessUserInput(uint8_t goDown, uint8_t goUp, uint8_t option
 					ControlsManager.MakeControllerActionsBlank();
 					ControlsManager.InitDefaultControlConfiguration();
 					ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
-					if (PSGLOBAL(joy1id) != -1 && glfwJoystickPresent(PSGLOBAL(joy1id)))
+					if (Input::GetJoystickId(0) != -1 && glfwJoystickPresent(Input::GetJoystickId(0)))
 					{
 						int count;
-						glfwGetJoystickButtons(PSGLOBAL(joy1id), &count);
+						glfwGetJoystickButtons(Input::GetJoystickId(0), &count);
 						ControlsManager.InitDefaultControlConfigJoyPad(count);
 					}
 					MousePointerStateHelper.bInvertVertically = true;
@@ -5306,10 +5307,10 @@ void CMenuManager::SwitchMenuOnAndOff()
 
 			if (m_bMenuActive)
 			{
-				if (_InputMouseNeedsExclusive())
+				if (Input::MouseModeNeedsChange())
 				{
-					_InputShutdownMouse();
-					_InputInitialiseMouse(false);
+					Input::ReleaseMouse();
+					Input::CaptureMouse(false);
 				}
 				Initialise();
 				LoadAllTextures();
@@ -5327,10 +5328,10 @@ void CMenuManager::SwitchMenuOnAndOff()
 				DoRWStuffEndOfFrame();
 				DoRWStuffStartOfFrame(0, 0, 0, 0, 0, 0, 255);
 				DoRWStuffEndOfFrame();
-				if (_InputMouseNeedsExclusive())
+				if (Input::MouseModeNeedsChange())
 				{
-					_InputShutdownMouse();
-					_InputInitialiseMouse(true);
+					Input::ReleaseMouse();
+					Input::CaptureMouse(true);
 				}
 
 				m_StatsScrollSpeed = 150.0f;
@@ -5371,10 +5372,10 @@ void CMenuManager::SwitchMenuOnAndOff()
 		m_bMenuActive = true;
 		m_OnlySaveMenu = true;
 
-		if (_InputMouseNeedsExclusive())
+		if (Input::MouseModeNeedsChange())
 		{
-			_InputShutdownMouse();
-			_InputInitialiseMouse(false);
+			Input::ReleaseMouse();
+			Input::CaptureMouse(false);
 		}
 
 		Initialise();

@@ -101,7 +101,6 @@ struct RsGlobalType
 	RwInt32 maxFPS;
 	RwBool quit;
 
-	void* ps; /* platform specific data */
 
 	RsInputDevice keyboard;
 	RsInputDevice mouse;

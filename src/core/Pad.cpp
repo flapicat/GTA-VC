@@ -3,6 +3,7 @@
 #include "crossplatform.h"
 #include "platform.h"
 #include "Window.h"
+#include "Input.h"
 
 #include "Pad.h"
 #include "ControllerConfig.h"
@@ -791,7 +792,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp()
 
 void CPad::UpdateMouse()
 {
-	if (Window::IsForeground() && PSGLOBAL(cursorIsInWindow))
+	if (Window::IsForeground() && Input::IsCursorInWindow())
 	{
 		double xpos = 1.0f, ypos;
 		glfwGetCursorPos(Window::GetNative(), &xpos, &ypos);
@@ -812,22 +813,21 @@ void CPad::UpdateMouse()
 		PCTempMouseControllerState.Clear();
 
 		{
-			PCTempMouseControllerState.x = (float)(signX * (xpos - PSGLOBAL(lastMousePos.x)));
-			PCTempMouseControllerState.y = (float)(signy * (ypos - PSGLOBAL(lastMousePos.y)));
+			PCTempMouseControllerState.x = (float)(signX * (xpos - Input::GetLastMousePos().x));
+			PCTempMouseControllerState.y = (float)(signy * (ypos - Input::GetLastMousePos().y));
 		}
 		PCTempMouseControllerState.LMB = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_LEFT);
 		PCTempMouseControllerState.RMB = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_RIGHT);
 		PCTempMouseControllerState.MMB = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_MIDDLE);
 		PCTempMouseControllerState.MXB1 = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_4);
 		PCTempMouseControllerState.MXB2 = glfwGetMouseButton(Window::GetNative(), GLFW_MOUSE_BUTTON_5);
-		if (PSGLOBAL(mouseWheel) > 0)
+		double wheel = Input::ConsumeMouseWheel();
+		if (wheel > 0)
 			PCTempMouseControllerState.WHEELUP = 1;
-		else if (PSGLOBAL(mouseWheel) < 0)
+		else if (wheel < 0)
 			PCTempMouseControllerState.WHEELDN = 1;
 
-		PSGLOBAL(lastMousePos.x) = xpos;
-		PSGLOBAL(lastMousePos.y) = ypos;
-		PSGLOBAL(mouseWheel) = 0.0f;
+		Input::SetLastMousePos(xpos, ypos);
 
 		OldMouseControllerState = NewMouseControllerState;
 		NewMouseControllerState = PCTempMouseControllerState;
@@ -1585,7 +1585,7 @@ void CPad::UpdatePads()
 	bool bUpdate = true;
 
 	GetPad(0)->UpdateMouse();
-	CapturePad(0);
+	Input::CapturePad(0);
 
 	// Improve keyboard input latency part 1
 	OldKeyState = NewKeyState;

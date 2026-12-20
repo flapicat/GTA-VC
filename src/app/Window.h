@@ -14,10 +14,8 @@ public:
 	static bool Open();
 	// Called by RenderWare during startup: chooses subsystem and video mode from the saved settings
 	static bool SelectDevice();
-	// Hooks up the window callbacks; called every time the window was (re)created
-	static void InstallCallbacks();
-	// In windowed mode, resize the window to the selected resolution
-	static void ApplyWindowedSize();
+	// Called every time RenderWare (re)created the window: callbacks, input, window size
+	static void OnCreated();
 	static void SetIcon();
 
 	// Video modes, as listed in the Display Setup menu
@@ -44,6 +42,9 @@ public:
 	static void CenterCursorOnDesktop();
 
 private:
+	static void InstallCallbacks();
+	// In windowed mode, resize the window to the selected resolution
+	static void ApplyWindowedSize();
 	static bool Reopen(RwInt32 subSystem, RwInt32 videoMode);
 
 	static void OnResize(GLFWwindow* window, int width, int height);

@@ -9,6 +9,7 @@
 #include "Font.h"
 #include "Messages.h"
 #include "Frontend.h"
+#include "Input.h"
 #include "Ped.h"
 #include "PlayerPed.h"
 #include "Vehicle.h"
@@ -1093,7 +1094,7 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonUp_All_Player_State
 void CControllerConfigManager::AffectPadFromKeyBoard()
 {
 	RsKeyCodes kc;
-	_InputTranslateShiftKeyUpDown(&kc);
+	Input::TranslateShiftKeyUpDown(&kc);
 
 	bool processdown = false;
 	if (!CPad::m_bMapPadOneToPadTwo && !FrontEndMenuManager.GetIsMenuActive())

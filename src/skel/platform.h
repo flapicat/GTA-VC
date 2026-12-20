@@ -16,8 +16,6 @@ extern void psTerminate();
 
 extern RwImage* psGrabScreen(RwCamera* camera);
 
-extern void psMouseSetPos(RwV2d* pos);
-
 extern RwMemoryFunctions* psGetMemoryFunctions();
 
 /* install the platform specific file system */
@@ -26,11 +24,6 @@ extern RwBool psInstallFileSystem();
 /* Handle native texture support */
 extern RwBool psNativeTextureSupport();
 
-extern void _InputTranslateShiftKeyUpDown(RsKeyCodes* rs);
-extern long _InputInitialiseMouse(bool exclusive); // returns HRESULT on Windows actually
-extern void _InputShutdownMouse();
-extern bool _InputMouseNeedsExclusive();
-extern void _InputInitialiseJoys();
 
 extern void HandleExit();
 

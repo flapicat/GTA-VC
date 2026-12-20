@@ -1,6 +1,7 @@
 #include <csignal>
 #define WITHWINDOWS
 #include "common.h"
+#include "Input.h"
 #include "Renderer.h"
 #include "Occlusion.h"
 #include "Credits.h"
@@ -317,7 +318,7 @@ const char* iniKeyboardButtons[] = { "ESC",     "F1",      "F2",     "F3",      
 
 void LoadINIControllerSettings()
 {
-	ReadIniIfExists("Controller", "JoystickName", gSelectedJoystickName, 128);
+	ReadIniIfExists("Controller", "JoystickName", Input::GetJoystickName(), 128);
 	// force to default GTA behaviour (never overwrite bindings on joy change/initialization) if user init'ed/set bindings before we introduced that
 	if (!ReadIniIfExists("Controller", "PadButtonsInited", &ControlsManager.ms_padButtonsInited))
 	{
@@ -440,7 +441,7 @@ void SaveINIControllerSettings()
 		StoreIni("Bindings", iniControllerActions[i], value, 128);
 	}
 
-	StoreIni("Controller", "JoystickName", gSelectedJoystickName, 128);
+	StoreIni("Controller", "JoystickName", Input::GetJoystickName(), 128);
 	StoreIni("Controller", "PadButtonsInited", ControlsManager.ms_padButtonsInited);
 
 	ini.write(cfg);
