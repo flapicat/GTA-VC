@@ -163,10 +163,6 @@ RwBool psNativeTextureSupport()
  *****************************************************************************
  */
 
-static void _psInitializeVibration()
-{}
-static void _psHandleVibration()
-{}
 
 /*
  *****************************************************************************
@@ -187,8 +183,6 @@ RwBool psInitialize()
 	C_PcSave::SetSaveDirectory(_psGetUserFilesFolder());
 
 	InitialiseLanguage();
-
-	_psInitializeVibration();
 
 	gGameState = GameState::InitOnce;
 	TRACE("gGameState = InitOnce");
@@ -813,9 +807,6 @@ int PASCAL WinMain(HINSTANCE instance, HINSTANCE prevInstance __RWUNUSED__, CMDS
  *****************************************************************************
  */
 
-RwV2d leftStickPos;
-RwV2d rightStickPos;
-
 void CapturePad(RwInt32 padID)
 {
 	int8_t glfwPad = -1;
@@ -878,14 +869,12 @@ void CapturePad(RwInt32 padID)
 
 	// Gamepad axes are guaranteed to return 0.0f if that particular gamepad doesn't have that axis.
 	// And that's really good for sticks, because gamepads return 0.0 for them when sticks are in released state.
-	if (glfwPad != -1)
-	{
-		leftStickPos.x = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_LEFT_X] : numAxes >= 1 ? axes[0] : 0.0f;
-		leftStickPos.y = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_LEFT_Y] : numAxes >= 2 ? axes[1] : 0.0f;
+	RwV2d leftStickPos, rightStickPos;
+	leftStickPos.x = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_LEFT_X] : numAxes >= 1 ? axes[0] : 0.0f;
+	leftStickPos.y = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_LEFT_Y] : numAxes >= 2 ? axes[1] : 0.0f;
 
-		rightStickPos.x = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_RIGHT_X] : numAxes >= 3 ? axes[2] : 0.0f;
-		rightStickPos.y = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_RIGHT_Y] : numAxes >= 4 ? axes[3] : 0.0f;
-	}
+	rightStickPos.x = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_RIGHT_X] : numAxes >= 3 ? axes[2] : 0.0f;
+	rightStickPos.y = ControlsManager.m_NewState.isGamepad ? gamepadState.axes[GLFW_GAMEPAD_AXIS_RIGHT_Y] : numAxes >= 4 ? axes[3] : 0.0f;
 
 	{
 		if (CPad::m_bMapPadOneToPadTwo)
@@ -914,9 +903,6 @@ void CapturePad(RwInt32 padID)
 			pad->PCTempJoyState.RightStickY = (int32_t)(rightStickPos.y * 128.0f);
 	}
 
-	_psHandleVibration();
-
-	return;
 }
 
 void joysChangeCB(int jid, int event)
