@@ -1,0 +1,1239 @@
+#include <csignal>
+#define WITHWINDOWS
+#include "common.h"
+#include "Renderer.h"
+#include "Occlusion.h"
+#include "Credits.h"
+#include "Camera.h"
+#include "Weather.h"
+#include "Timecycle.h"
+#include "Clock.h"
+#include "World.h"
+#include "Vehicle.h"
+#include "ModelIndices.h"
+#include "Streaming.h"
+#include "Boat.h"
+#include "Heli.h"
+#include "Automobile.h"
+#include "Bike.h"
+#include "Console.h"
+#include "Debug.h"
+#include "Hud.h"
+#include "SceneEdit.h"
+#include "Pad.h"
+#include "PlayerPed.h"
+#include "Radar.h"
+#include "debugmenu.h"
+#include "Frontend.h"
+#include "WaterLevel.h"
+#include "main.h"
+#include "Script.h"
+#include "MBlur.h"
+#include "postfx.h"
+#include "custompipes.h"
+#include "MemoryHeap.h"
+#include "FileMgr.h"
+#include "Camera.h"
+#include "MBlur.h"
+#include "ControllerConfig.h"
+#include "CarCtrl.h"
+#include "Population.h"
+#include "IniFile.h"
+#include "Zones.h"
+
+#include "crossplatform.h"
+
+#include <list>
+
+unsigned long long myrand_seed = 1;
+
+int myrand()
+{
+	// Use our own implementation of rand, stolen from PS2
+	myrand_seed = 0x5851F42D4C957F2D * myrand_seed + 1;
+	return ((myrand_seed >> 32) & 0x7FFFFFFF);
+}
+
+void mysrand(unsigned int seed)
+{
+	myrand_seed = seed;
+}
+
+#include "frontendoption.h"
+
+void LangPolSelect(int8_t action)
+{
+	if (action == FEOPTION_ACTION_SELECT)
+	{
+		FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_POLISH;
+		FrontEndMenuManager.m_bFrontEnd_ReloadObrTxtGxt = true;
+		FrontEndMenuManager.InitialiseChangedLanguageSettings();
+		FrontEndMenuManager.SaveSettings();
+	}
+}
+
+void LangRusSelect(int8_t action)
+{
+	if (action == FEOPTION_ACTION_SELECT)
+	{
+		FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_RUSSIAN;
+		FrontEndMenuManager.m_bFrontEnd_ReloadObrTxtGxt = true;
+		FrontEndMenuManager.InitialiseChangedLanguageSettings();
+		FrontEndMenuManager.SaveSettings();
+	}
+}
+
+void LangJapSelect(int8_t action)
+{
+	if (action == FEOPTION_ACTION_SELECT)
+	{
+		FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_JAPANESE;
+		FrontEndMenuManager.m_bFrontEnd_ReloadObrTxtGxt = true;
+		FrontEndMenuManager.InitialiseChangedLanguageSettings();
+		FrontEndMenuManager.SaveSettings();
+	}
+}
+
+void CustomFrontendOptionsPopulate()
+{
+	// Most of custom options are done statically in MenuScreensCustom.cpp, we add them here only if they're dependent to extra files
+
+	int fd;
+	// These work only if we have neo folder, so they're dynamically added
+	const char* vehPipelineNames[] = { "FED_MFX", "FED_NEO" };
+	const char* off_on[] = { "FEM_OFF", "FEM_ON" };
+	fd = CFileMgr::OpenFile("neo/neo.txd", "r");
+	if (fd)
+	{
+		FrontendOptionSetCursor(MENUPAGE_GRAPHICS_SETTINGS, -3, false);
+		FrontendOptionAddSelect("FED_VPL", 0, 0, MENUALIGN_LEFT, vehPipelineNames, ARRAY_SIZE(vehPipelineNames), (int8_t*)&CustomPipes::VehiclePipeSwitch,
+		                        false, nullptr, "Graphics", "VehiclePipeline");
+		FrontendOptionAddSelect("FED_PRM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8_t*)&CustomPipes::RimlightEnable, false, nullptr, "Graphics", "NeoRimLight");
+		FrontendOptionAddSelect("FED_WLM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8_t*)&CustomPipes::LightmapEnable, false, nullptr, "Graphics", "NeoLightMaps");
+		FrontendOptionAddSelect("FED_RGL", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8_t*)&CustomPipes::GlossEnable, false, nullptr, "Graphics", "NeoRoadGloss");
+		CFileMgr::CloseFile(fd);
+	}
+	// Add outsourced language translations, if files are found
+	int fd2;
+	FrontendOptionSetCursor(MENUPAGE_LANGUAGE_SETTINGS, 5, false);
+
+	if (fd = CFileMgr::OpenFile("text/russian.gxt"))
+	{
+		if (fd2 = CFileMgr::OpenFile("models/fonts_r.txd"))
+		{
+			FrontendOptionAddDynamic("FEL_RUS", 0, 0, MENUALIGN_CENTER, nullptr, nullptr, LangRusSelect, nullptr, nullptr);
+			CFileMgr::CloseFile(fd2);
+		}
+		CFileMgr::CloseFile(fd);
+	}
+}
+
+#define MINI_CASE_SENSITIVE
+#include "ini.h"
+
+mINI::INIFile ini("reVC.ini");
+mINI::INIStructure cfg;
+
+bool ReadIniIfExists(const char* cat, const char* key, uint32_t* out)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		char* endPtr;
+		*out = strtoul(section.get(key).c_str(), &endPtr, 0);
+		return true;
+	}
+	return false;
+}
+
+bool ReadIniIfExists(const char* cat, const char* key, uint8_t* out)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		char* endPtr;
+		*out = strtoul(section.get(key).c_str(), &endPtr, 0);
+		return true;
+	}
+	return false;
+}
+
+bool ReadIniIfExists(const char* cat, const char* key, bool* out)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		char* endPtr;
+		*out = strtoul(section.get(key).c_str(), &endPtr, 0);
+		return true;
+	}
+	return false;
+}
+
+bool ReadIniIfExists(const char* cat, const char* key, int32_t* out)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		char* endPtr;
+		*out = strtol(section.get(key).c_str(), &endPtr, 0);
+		return true;
+	}
+	return false;
+}
+
+bool ReadIniIfExists(const char* cat, const char* key, int8_t* out)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		char* endPtr;
+		*out = strtol(section.get(key).c_str(), &endPtr, 0);
+		return true;
+	}
+	return false;
+}
+
+bool ReadIniIfExists(const char* cat, const char* key, float* out)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		char* endPtr;
+		*out = strtof(section.get(key).c_str(), &endPtr);
+		return true;
+	}
+	return false;
+}
+
+bool ReadIniIfExists(const char* cat, const char* key, char* out, int size)
+{
+	mINI::INIMap<std::string> section = cfg.get(cat);
+	if (section.has(key))
+	{
+		strncpy(out, section.get(key).c_str(), size - 1);
+		out[size - 1] = '\0';
+		return true;
+	}
+	return false;
+}
+
+void StoreIni(const char* cat, const char* key, uint32_t val)
+{
+	char temp[11];
+	sprintf(temp, "%u", val);
+	cfg[cat][key] = temp;
+}
+
+void StoreIni(const char* cat, const char* key, uint8_t val)
+{
+	char temp[11];
+	sprintf(temp, "%u", val);
+	cfg[cat][key] = temp;
+}
+
+void StoreIni(const char* cat, const char* key, int32_t val)
+{
+	char temp[11];
+	sprintf(temp, "%d", val);
+	cfg[cat][key] = temp;
+}
+
+void StoreIni(const char* cat, const char* key, int8_t val)
+{
+	char temp[11];
+	sprintf(temp, "%d", val);
+	cfg[cat][key] = temp;
+}
+
+void StoreIni(const char* cat, const char* key, float val)
+{
+	char temp[50];
+	sprintf(temp, "%f", val);
+	cfg[cat][key] = temp;
+}
+
+void StoreIni(const char* cat, const char* key, char* val, int size)
+{
+	cfg[cat][key] = val;
+}
+
+const char* iniControllerActions[] = { "PED_FIREWEAPON",
+	                                   "PED_CYCLE_WEAPON_RIGHT",
+	                                   "PED_CYCLE_WEAPON_LEFT",
+	                                   "GO_FORWARD",
+	                                   "GO_BACK",
+	                                   "GO_LEFT",
+	                                   "GO_RIGHT",
+	                                   "PED_SNIPER_ZOOM_IN",
+	                                   "PED_SNIPER_ZOOM_OUT",
+	                                   "VEHICLE_ENTER_EXIT",
+	                                   "CAMERA_CHANGE_VIEW_ALL_SITUATIONS",
+	                                   "PED_JUMPING",
+	                                   "PED_SPRINT",
+	                                   "PED_LOOKBEHIND",
+	                                   "PED_DUCK",
+	                                   "PED_ANSWER_PHONE",
+	                                   "VEHICLE_FIREWEAPON",
+	                                   "VEHICLE_ACCELERATE",
+	                                   "VEHICLE_BRAKE",
+	                                   "VEHICLE_CHANGE_RADIO_STATION",
+	                                   "VEHICLE_HORN",
+	                                   "TOGGLE_SUBMISSIONS",
+	                                   "VEHICLE_HANDBRAKE",
+	                                   "PED_1RST_PERSON_LOOK_LEFT",
+	                                   "PED_1RST_PERSON_LOOK_RIGHT",
+	                                   "VEHICLE_LOOKLEFT",
+	                                   "VEHICLE_LOOKRIGHT",
+	                                   "VEHICLE_LOOKBEHIND",
+	                                   "VEHICLE_TURRETLEFT",
+	                                   "VEHICLE_TURRETRIGHT",
+	                                   "VEHICLE_TURRETUP",
+	                                   "VEHICLE_TURRETDOWN",
+	                                   "PED_CYCLE_TARGET_LEFT",
+	                                   "PED_CYCLE_TARGET_RIGHT",
+	                                   "PED_CENTER_CAMERA_BEHIND_PLAYER",
+	                                   "PED_LOCK_TARGET",
+	                                   "NETWORK_TALK",
+	                                   "PED_1RST_PERSON_LOOK_UP",
+	                                   "PED_1RST_PERSON_LOOK_DOWN",
+	                                   "_CONTROLLERACTION_36",
+	                                   "TOGGLE_DPAD",
+	                                   "SWITCH_DEBUG_CAM_ON",
+	                                   "TAKE_SCREEN_SHOT",
+	                                   "SHOW_MOUSE_POINTER_TOGGLE",
+	                                   "UNKNOWN_ACTION" };
+
+const char* iniControllerTypes[] = { "kbd:", "2ndKbd:", "mouse:", "joy:" };
+
+const char* iniMouseButtons[] = { "LEFT", "MIDDLE", "RIGHT", "WHLUP", "WHLDOWN", "X1", "X2" };
+
+const char* iniKeyboardButtons[] = { "ESC",     "F1",      "F2",     "F3",      "F4",       "F5",      "F6",     "F7",      "F8",     "F9",
+	                                 "F10",     "F11",     "F12",    "INS",     "DEL",      "HOME",    "END",    "PGUP",    "PGDN",   "UP",
+	                                 "DOWN",    "LEFT",    "RIGHT",  "DIVIDE",  "TIMES",    "PLUS",    "MINUS",  "PADDEL",  "PADEND", "PADDOWN",
+	                                 "PADPGDN", "PADLEFT", "PAD5",   "NUMLOCK", "PADRIGHT", "PADHOME", "PADUP",  "PADPGUP", "PADINS", "PADENTER",
+	                                 "SCROLL",  "PAUSE",   "BACKSP", "TAB",     "CAPSLK",   "ENTER",   "LSHIFT", "RSHIFT",  "SHIFT",  "LCTRL",
+	                                 "RCTRL",   "LALT",    "RALT",   "LWIN",    "RWIN",     "APPS",    "NULL" };
+
+void LoadINIControllerSettings()
+{
+	ReadIniIfExists("Controller", "JoystickName", gSelectedJoystickName, 128);
+	// force to default GTA behaviour (never overwrite bindings on joy change/initialization) if user init'ed/set bindings before we introduced that
+	if (!ReadIniIfExists("Controller", "PadButtonsInited", &ControlsManager.ms_padButtonsInited))
+	{
+		ControlsManager.ms_padButtonsInited = cfg.get("Bindings").size() != 0 ? 16 : 0;
+	}
+
+	for (int32_t i = 0; i < MAX_CONTROLLERACTIONS; i++)
+	{
+		char value[128];
+		if (ReadIniIfExists("Bindings", iniControllerActions[i], value, 128))
+		{
+			for (int32_t j = 0; j < MAX_CONTROLLERTYPES; j++)
+			{
+				ControlsManager.ClearSettingsAssociatedWithAction((e_ControllerAction)i, (eControllerType)j);
+			}
+
+			for (char* binding = strtok(value, ", "); binding != nullptr; binding = strtok(nullptr, ", "))
+			{
+				int contType = -1;
+				for (int32_t k = 0; k < ARRAY_SIZE(iniControllerTypes); k++)
+				{
+					int len = strlen(iniControllerTypes[k]);
+					if (strncmp(binding, iniControllerTypes[k], len) == 0)
+					{
+						contType = k;
+						binding += len;
+						break;
+					}
+				}
+				if (contType == -1)
+					continue;
+
+				int contKey;
+				if (contType == JOYSTICK)
+				{
+					char* temp;
+					contKey = strtol(binding, &temp, 0);
+				}
+				else if (contType == KEYBOARD || contType == OPTIONAL_EXTRA)
+				{
+					if (strlen(binding) == 1)
+					{
+						contKey = binding[0];
+					}
+					else if (strcmp(binding, "SPC") == 0)
+					{
+						contKey = ' ';
+					}
+					else
+					{
+						for (int32_t k = 0; k < ARRAY_SIZE(iniKeyboardButtons); k++)
+						{
+							if (strcmp(binding, iniKeyboardButtons[k]) == 0)
+							{
+								contKey = 1000 + k;
+								break;
+							}
+						}
+					}
+				}
+				else if (contType == MOUSE)
+				{
+					for (int32_t k = 0; k < ARRAY_SIZE(iniMouseButtons); k++)
+					{
+						if (strcmp(binding, iniMouseButtons[k]) == 0)
+						{
+							contKey = 1 + k;
+							break;
+						}
+					}
+				}
+
+				ControlsManager.SetControllerKeyAssociatedWithAction((e_ControllerAction)i, contKey, (eControllerType)contType);
+			}
+		}
+	}
+}
+
+void SaveINIControllerSettings()
+{
+	for (int32_t i = 0; i < MAX_CONTROLLERACTIONS; i++)
+	{
+		char value[128] = { '\0' };
+
+		// upper limit should've been GetNumOfSettingsForAction(i), but sadly even R* doesn't use it's own system correctly, and there are gaps between orders.
+		for (int32_t j = SETORDER_1; j < MAX_SETORDERS; j++)
+		{
+			// We respect the m_ContSetOrder, and join/implode/order the bindings according to that; using comma as seperator.
+			for (int32_t k = 0; k < MAX_CONTROLLERTYPES; k++)
+			{
+				if (ControlsManager.m_aSettings[i][k].m_ContSetOrder == j)
+				{
+					char next[32];
+					if (k == JOYSTICK)
+					{
+						snprintf(next, 32, "%s%d,", iniControllerTypes[k], ControlsManager.m_aSettings[i][k].m_Key);
+					}
+					else if (k == KEYBOARD || k == OPTIONAL_EXTRA)
+					{
+						if (ControlsManager.m_aSettings[i][k].m_Key == ' ')
+							snprintf(next, 32, "%sSPC,", iniControllerTypes[k]);
+						else if (ControlsManager.m_aSettings[i][k].m_Key < 256)
+							snprintf(next, 32, "%s%c,", iniControllerTypes[k], ControlsManager.m_aSettings[i][k].m_Key);
+						else
+							snprintf(next, 32, "%s%s,", iniControllerTypes[k], iniKeyboardButtons[ControlsManager.m_aSettings[i][k].m_Key - 1000]);
+					}
+					else if (k == MOUSE)
+					{
+						snprintf(next, 32, "%s%s,", iniControllerTypes[k], iniMouseButtons[ControlsManager.m_aSettings[i][k].m_Key - 1]);
+					}
+					strcat(value, next);
+					break;
+				}
+			}
+		}
+		int len = strlen(value);
+		if (len > 0)
+			value[len - 1] = '\0'; // to remove comma
+
+		StoreIni("Bindings", iniControllerActions[i], value, 128);
+	}
+
+	StoreIni("Controller", "JoystickName", gSelectedJoystickName, 128);
+	StoreIni("Controller", "PadButtonsInited", ControlsManager.ms_padButtonsInited);
+
+	ini.write(cfg);
+}
+
+bool LoadINISettings()
+{
+	if (!ini.read(cfg))
+		return false;
+
+	ReadIniIfExists("VideoMode", "Width", &FrontEndMenuManager.m_nPrefsWidth);
+	ReadIniIfExists("VideoMode", "Height", &FrontEndMenuManager.m_nPrefsHeight);
+	ReadIniIfExists("VideoMode", "Depth", &FrontEndMenuManager.m_nPrefsDepth);
+	ReadIniIfExists("VideoMode", "Subsystem", &FrontEndMenuManager.m_nPrefsSubsystem);
+	// Windowed mode is loaded below in CUSTOM_FRONTEND_OPTIONS section
+	ReadIniIfExists("Controller", "HeadBob1stPerson", &TheCamera.m_bHeadBob);
+	ReadIniIfExists("Controller", "HorizantalMouseSens", &TheCamera.m_fMouseAccelHorzntl);
+	ReadIniIfExists("Controller", "InvertMouseVertically", &MousePointerStateHelper.bInvertVertically);
+	ReadIniIfExists("Controller", "DisableMouseSteering", &CVehicle::m_bDisableMouseSteering);
+	ReadIniIfExists("Controller", "Vibration", &FrontEndMenuManager.m_PrefsUseVibration);
+	ReadIniIfExists("Audio", "SfxVolume", &FrontEndMenuManager.m_PrefsSfxVolume);
+	ReadIniIfExists("Audio", "MusicVolume", &FrontEndMenuManager.m_PrefsMusicVolume);
+	ReadIniIfExists("Audio", "MP3BoostVolume", &FrontEndMenuManager.m_PrefsMP3BoostVolume);
+	ReadIniIfExists("Audio", "Radio", &FrontEndMenuManager.m_PrefsRadioStation);
+	ReadIniIfExists("Audio", "SpeakerType", &FrontEndMenuManager.m_PrefsSpeakers);
+	ReadIniIfExists("Audio", "Provider", &FrontEndMenuManager.m_nPrefsAudio3DProviderIndex);
+	ReadIniIfExists("Audio", "DynamicAcoustics", &FrontEndMenuManager.m_PrefsDMA);
+	ReadIniIfExists("Display", "Brightness", &FrontEndMenuManager.m_PrefsBrightness);
+	ReadIniIfExists("Display", "DrawDistance", &FrontEndMenuManager.m_PrefsLOD);
+	ReadIniIfExists("Display", "Subtitles", &FrontEndMenuManager.m_PrefsShowSubtitles);
+	ReadIniIfExists("Graphics", "AspectRatio", &FrontEndMenuManager.m_PrefsUseWideScreen);
+	ReadIniIfExists("Graphics", "FrameLimiter", &FrontEndMenuManager.m_PrefsFrameLimiter);
+	ReadIniIfExists("Graphics", "VSync", &FrontEndMenuManager.m_PrefsVsyncDisp);
+	ReadIniIfExists("Graphics", "Trails", &CMBlur::BlurOn);
+	ReadIniIfExists("General", "SkinFile", FrontEndMenuManager.m_PrefsSkinFile, 256);
+	ReadIniIfExists("Controller", "Method", &FrontEndMenuManager.m_ControlMethod);
+	ReadIniIfExists("General", "Language", &FrontEndMenuManager.m_PrefsLanguage);
+	ReadIniIfExists("Display", "ShowHud", &FrontEndMenuManager.m_PrefsShowHud);
+	ReadIniIfExists("Display", "RadarMode", &FrontEndMenuManager.m_PrefsRadarMode);
+	ReadIniIfExists("Display", "ShowLegends", &FrontEndMenuManager.m_PrefsShowLegends);
+
+	ReadIniIfExists("CustomPipesValues", "PostFXIntensity", &CPostFX::Intensity);
+	ReadIniIfExists("CustomPipesValues", "NeoVehicleShininess", &CustomPipes::VehicleShininess);
+	ReadIniIfExists("CustomPipesValues", "NeoVehicleSpecularity", &CustomPipes::VehicleSpecularity);
+	ReadIniIfExists("CustomPipesValues", "RimlightMult", &CustomPipes::RimlightMult);
+	ReadIniIfExists("CustomPipesValues", "LightmapMult", &CustomPipes::LightmapMult);
+	ReadIniIfExists("CustomPipesValues", "GlossMult", &CustomPipes::GlossMult);
+	ReadIniIfExists("Rendering", "BackfaceCulling", &gBackfaceCulling);
+	ReadIniIfExists("Rendering", "NewRenderer", &gbNewRenderer);
+
+	ReadIniIfExists("Draw", "ProperScaling", &CDraw::ms_bProperScaling);
+	ReadIniIfExists("Draw", "FixRadar", &CDraw::ms_bFixRadar);
+	ReadIniIfExists("Draw", "FixSprites", &CDraw::ms_bFixSprites);
+	ReadIniIfExists("General", "DrawVersionText", &gbDrawVersionText);
+	ReadIniIfExists("General", "NoMovies", &gbNoMovies);
+
+	bool migrate = cfg.get("FrontendOptions").size() != 0;
+	for (int i = 0; i < MENUPAGES; i++)
+	{
+		for (int j = 0; j < NUM_MENUROWS; j++)
+		{
+			CMenuScreenCustom::CMenuEntry& option = aScreens[i].m_aEntries[j];
+			if (option.m_Action == MENUACTION_NOTHING)
+				break;
+
+			// CFO check
+			if (option.m_Action < MENUACTION_NOTHING && option.m_CFO->save)
+			{
+				// Migrate from old .ini to new .ini
+				// Old values can only be int8_t, new ones can contain float if it is slider
+				if (migrate && ReadIniIfExists("FrontendOptions", option.m_CFO->save, (int8_t*)option.m_CFO->value))
+					cfg["FrontendOptions"].remove(option.m_CFO->save);
+				else if (option.m_Action == MENUACTION_CFO_SLIDER)
+					ReadIniIfExists(option.m_CFO->saveCat, option.m_CFO->save, (float*)option.m_CFO->value);
+				else
+					ReadIniIfExists(option.m_CFO->saveCat, option.m_CFO->save, (int8_t*)option.m_CFO->value);
+
+				if (option.m_Action == MENUACTION_CFO_SELECT)
+				{
+					option.m_CFOSelect->lastSavedValue = option.m_CFOSelect->displayedValue = *(int8_t*)option.m_CFO->value;
+				}
+			}
+		}
+	}
+
+	// Fetched in above block, but needs evaluation
+	CPopulation::MaxNumberOfPedsInUse = DEFAULT_MAX_NUMBER_OF_PEDS * CIniFile::PedNumberMultiplier;
+	CPopulation::MaxNumberOfPedsInUseInterior = DEFAULT_MAX_NUMBER_OF_PEDS_INTERIOR * CIniFile::PedNumberMultiplier;
+	CCarCtrl::MaxNumberOfCarsInUse = DEFAULT_MAX_NUMBER_OF_CARS * CIniFile::CarNumberMultiplier;
+
+	return true;
+}
+
+void SaveINISettings()
+{
+	StoreIni("VideoMode", "Width", FrontEndMenuManager.m_nPrefsWidth);
+	StoreIni("VideoMode", "Height", FrontEndMenuManager.m_nPrefsHeight);
+	StoreIni("VideoMode", "Depth", FrontEndMenuManager.m_nPrefsDepth);
+	StoreIni("VideoMode", "Subsystem", FrontEndMenuManager.m_nPrefsSubsystem);
+	// Windowed mode is loaded below in CUSTOM_FRONTEND_OPTIONS section
+	StoreIni("Controller", "HeadBob1stPerson", TheCamera.m_bHeadBob);
+	StoreIni("Controller", "HorizantalMouseSens", TheCamera.m_fMouseAccelHorzntl);
+	StoreIni("Controller", "InvertMouseVertically", MousePointerStateHelper.bInvertVertically);
+	StoreIni("Controller", "DisableMouseSteering", CVehicle::m_bDisableMouseSteering);
+	StoreIni("Controller", "Vibration", FrontEndMenuManager.m_PrefsUseVibration);
+	StoreIni("Audio", "SfxVolume", FrontEndMenuManager.m_PrefsSfxVolume);
+	StoreIni("Audio", "MusicVolume", FrontEndMenuManager.m_PrefsMusicVolume);
+	StoreIni("Audio", "MP3BoostVolume", FrontEndMenuManager.m_PrefsMP3BoostVolume);
+	StoreIni("Audio", "Radio", FrontEndMenuManager.m_PrefsRadioStation);
+	StoreIni("Audio", "SpeakerType", FrontEndMenuManager.m_PrefsSpeakers);
+	StoreIni("Audio", "Provider", FrontEndMenuManager.m_nPrefsAudio3DProviderIndex);
+	StoreIni("Audio", "DynamicAcoustics", FrontEndMenuManager.m_PrefsDMA);
+	StoreIni("Display", "Brightness", FrontEndMenuManager.m_PrefsBrightness);
+	StoreIni("Display", "DrawDistance", FrontEndMenuManager.m_PrefsLOD);
+	StoreIni("Display", "Subtitles", FrontEndMenuManager.m_PrefsShowSubtitles);
+	StoreIni("Graphics", "AspectRatio", FrontEndMenuManager.m_PrefsUseWideScreen);
+	StoreIni("Graphics", "VSync", FrontEndMenuManager.m_PrefsVsyncDisp);
+	StoreIni("Graphics", "Trails", CMBlur::BlurOn);
+	StoreIni("Graphics", "FrameLimiter", FrontEndMenuManager.m_PrefsFrameLimiter);
+	StoreIni("General", "SkinFile", FrontEndMenuManager.m_PrefsSkinFile, 256);
+	StoreIni("Controller", "Method", FrontEndMenuManager.m_ControlMethod);
+	StoreIni("General", "Language", FrontEndMenuManager.m_PrefsLanguage);
+	StoreIni("Display", "ShowHud", FrontEndMenuManager.m_PrefsShowHud);
+	StoreIni("Display", "RadarMode", FrontEndMenuManager.m_PrefsRadarMode);
+	StoreIni("Display", "ShowLegends", FrontEndMenuManager.m_PrefsShowLegends);
+
+	StoreIni("CustomPipesValues", "PostFXIntensity", CPostFX::Intensity);
+	StoreIni("CustomPipesValues", "NeoVehicleShininess", CustomPipes::VehicleShininess);
+	StoreIni("CustomPipesValues", "NeoVehicleSpecularity", CustomPipes::VehicleSpecularity);
+	StoreIni("CustomPipesValues", "RimlightMult", CustomPipes::RimlightMult);
+	StoreIni("CustomPipesValues", "LightmapMult", CustomPipes::LightmapMult);
+	StoreIni("CustomPipesValues", "GlossMult", CustomPipes::GlossMult);
+	StoreIni("Rendering", "BackfaceCulling", gBackfaceCulling);
+	StoreIni("Rendering", "NewRenderer", gbNewRenderer);
+
+	StoreIni("Draw", "ProperScaling", CDraw::ms_bProperScaling);
+	StoreIni("Draw", "FixRadar", CDraw::ms_bFixRadar);
+	StoreIni("Draw", "FixSprites", CDraw::ms_bFixSprites);
+	StoreIni("General", "DrawVersionText", gbDrawVersionText);
+	StoreIni("General", "NoMovies", gbNoMovies);
+	for (int i = 0; i < MENUPAGES; i++)
+	{
+		for (int j = 0; j < NUM_MENUROWS; j++)
+		{
+			CMenuScreenCustom::CMenuEntry& option = aScreens[i].m_aEntries[j];
+			if (option.m_Action == MENUACTION_NOTHING)
+				break;
+
+			if (option.m_Action < MENUACTION_NOTHING && option.m_CFO->save)
+			{
+				if (option.m_Action == MENUACTION_CFO_SLIDER)
+					StoreIni(option.m_CFO->saveCat, option.m_CFO->save, *(float*)option.m_CFO->value);
+				else
+					StoreIni(option.m_CFO->saveCat, option.m_CFO->save, *(int8_t*)option.m_CFO->value);
+			}
+		}
+	}
+
+	ini.write(cfg);
+}
+
+void WeaponCheat1();
+void WeaponCheat2();
+void WeaponCheat3();
+void HealthCheat();
+void VehicleCheat(int model);
+void BlowUpCarsCheat();
+void ChangePlayerCheat();
+void MayhemCheat();
+void EverybodyAttacksPlayerCheat();
+void WeaponsForAllCheat();
+void FastTimeCheat();
+void SlowTimeCheat();
+void MoneyCheat();
+void ArmourCheat();
+void WantedLevelUpCheat();
+void WantedLevelDownCheat();
+void SunnyWeatherCheat();
+void CloudyWeatherCheat();
+void RainyWeatherCheat();
+void FoggyWeatherCheat();
+void FastWeatherCheat();
+void OnlyRenderWheelsCheat();
+void ChittyChittyBangBangCheat();
+void StrongGripCheat();
+void SpecialCarCheats();
+void PickUpChicksCheat();
+
+DebugMenuEntry* carCol1;
+DebugMenuEntry* carCol2;
+
+void SpawnCar(int id)
+{
+	CVector playerpos;
+	CStreaming::RequestModel(id, 0);
+	CStreaming::LoadAllRequestedModels(false);
+	if (CStreaming::HasModelLoaded(id))
+	{
+		playerpos = FindPlayerCoors();
+		int node;
+		if (!CModelInfo::IsBoatModel(id))
+		{
+			node = ThePaths.FindNodeClosestToCoors(playerpos, 0, 100.0f, false, false);
+			if (node < 0)
+				return;
+		}
+
+		CVehicle* v;
+		if (CModelInfo::IsBoatModel(id))
+			v = new CBoat(id, RANDOM_VEHICLE);
+		else if (CModelInfo::IsBikeModel(id))
+			v = new CBike(id, RANDOM_VEHICLE);
+		else
+			v = new CAutomobile(id, RANDOM_VEHICLE);
+
+		v->bHasBeenOwnedByPlayer = true;
+		if (carCol1)
+			DebugMenuEntrySetAddress(carCol1, &v->m_currentColour1);
+		if (carCol2)
+			DebugMenuEntrySetAddress(carCol2, &v->m_currentColour2);
+
+		if (CModelInfo::IsBoatModel(id))
+			v->SetPosition(TheCamera.GetPosition() + TheCamera.GetForward() * 15.0f);
+		else
+			v->SetPosition(ThePaths.m_pathNodes[node].GetPosition());
+
+		v->GetMatrix().GetPosition().z += 4.0f;
+		v->SetOrientation(0.0f, 0.0f, 3.49f);
+		v->SetStatus(STATUS_ABANDONED);
+		v->m_nDoorLock = CARLOCK_UNLOCKED;
+		CWorld::Add(v);
+	}
+}
+
+static void FixCar()
+{
+	CVehicle* veh = FindPlayerVehicle();
+	if (veh == nullptr)
+		return;
+	veh->m_fHealth = 1000.0f;
+	if (veh->IsCar())
+	{
+		((CAutomobile*)veh)->Damage.SetEngineStatus(0);
+		((CAutomobile*)veh)->Fix();
+	}
+	else if (veh->IsBike())
+	{
+		((CBike*)veh)->Fix();
+	}
+}
+
+static void TeleportToWaypoint()
+{
+	if (CRadar::TargetMarkerId == -1)
+		return;
+	CEntity* pEntityToTeleport = FindPlayerEntity();
+	CVector vNewPos = CRadar::TargetMarkerPos;
+	CStreaming::LoadScene(vNewPos);
+	CStreaming::LoadSceneCollision(vNewPos);
+	vNewPos.z = CWorld::FindGroundZForCoord(vNewPos.x, vNewPos.y) + pEntityToTeleport->GetDistanceFromCentreOfMassToBaseOfModel();
+	pEntityToTeleport->Teleport(vNewPos);
+}
+
+static void SwitchCarCollision()
+{
+	if (FindPlayerVehicle() && FindPlayerVehicle()->IsCar())
+		FindPlayerVehicle()->bUsesCollision = !FindPlayerVehicle()->bUsesCollision;
+}
+
+static void ToggleComedy()
+{
+	CVehicle* veh = FindPlayerVehicle();
+	if (veh == nullptr)
+		return;
+	veh->bComedyControls = !veh->bComedyControls;
+}
+
+static void PlaceOnRoad()
+{
+	CVehicle* veh = FindPlayerVehicle();
+	if (veh == nullptr)
+		return;
+
+	if (veh->IsCar())
+		((CAutomobile*)veh)->PlaceOnRoadProperly();
+}
+
+static void ResetCamStatics()
+{
+	TheCamera.Cams[TheCamera.ActiveCam].ResetStatics = true;
+}
+
+int8_t nextMissionToSwitch = 0;
+static void SwitchToMission()
+{
+	CTheScripts::SwitchToMission(nextMissionToSwitch);
+}
+
+static const char* carnames[] = { "landstal", "idaho",    "stinger",  "linerun",  "peren",    "sentinel", "rio",      "firetruk", "trash",    "stretch",
+	                              "manana",   "infernus", "voodoo",   "pony",     "mule",     "cheetah",  "ambulan",  "fbicar",   "moonbeam", "esperant",
+	                              "taxi",     "washing",  "bobcat",   "mrwhoop",  "bfinject", "hunter",   "police",   "enforcer", "securica", "banshee",
+	                              "predator", "bus",      "rhino",    "barracks", "cuban",    "chopper",  "angel",    "coach",    "cabbie",   "stallion",
+	                              "rumpo",    "rcbandit", "romero",   "packer",   "sentxs",   "admiral",  "squalo",   "seaspar",  "pizzaboy", "gangbur",
+	                              "airtrain", "deaddodo", "speeder",  "reefer",   "tropic",   "flatbed",  "yankee",   "caddy",    "zebra",    "topfun",
+	                              "skimmer",  "pcj600",   "faggio",   "freeway",  "rcbaron",  "rcraider", "glendale", "oceanic",  "sanchez",  "sparrow",
+	                              "patriot",  "lovefist", "coastg",   "dinghy",   "hermes",   "sabre",    "sabretur", "pheonix",  "walton",   "regina",
+	                              "comet",    "deluxo",   "burrito",  "spand",    "marquis",  "baggage",  "kaufman",  "maverick", "vcnmav",   "rancher",
+	                              "fbiranch", "virgo",    "greenwoo", "jetmax",   "hotring",  "sandking", "blistac",  "polmav",   "boxville", "benson",
+	                              "mesa",     "rcgoblin", "hotrina",  "hotrinb",  "bloodra",  "bloodrb",  "vicechee" };
+
+static CTweakVar** TweakVarsList;
+static int TweakVarsListSize = -1;
+static bool bAddTweakVarsNow = false;
+static const char* pTweakVarsDefaultPath = nullptr;
+
+void CTweakVars::Add(CTweakVar* var)
+{
+	if (TweakVarsListSize == -1)
+	{
+		TweakVarsList = (CTweakVar**)malloc(64 * sizeof(CTweakVar*));
+		TweakVarsListSize = 0;
+	}
+	if (TweakVarsListSize > 63)
+		TweakVarsList = (CTweakVar**)realloc(TweakVarsList, (TweakVarsListSize + 1) * sizeof(CTweakVar*));
+
+	TweakVarsList[TweakVarsListSize++] = var;
+	//	TweakVarsList.push_back(var);
+
+	if (bAddTweakVarsNow)
+		var->AddDBG(pTweakVarsDefaultPath);
+}
+
+void CTweakVars::AddDBG(const char* path)
+{
+	pTweakVarsDefaultPath = path;
+
+	for (int i = 0; i < TweakVarsListSize; ++i)
+		TweakVarsList[i]->AddDBG(pTweakVarsDefaultPath);
+
+	bAddTweakVarsNow = true;
+}
+
+void CTweakSwitch::AddDBG(const char* path)
+{
+	DebugMenuEntry* e = DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (int32_t*)m_pIntVar, m_pFunc, 1, m_nMin, m_nMax, m_aStr);
+	DebugMenuEntrySetWrap(e, true);
+}
+
+void CTweakFunc::AddDBG(const char* path)
+{
+	DebugMenuAddCmd(m_pPath == nullptr ? path : m_pPath, m_pVarName, m_pFunc);
+}
+void CTweakBool::AddDBG(const char* path)
+{
+	DebugMenuAddVarBool8(m_pPath == nullptr ? path : m_pPath, m_pVarName, (int8_t*)m_pBoolVar, nullptr);
+}
+void CTweakInt8::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (int8_t*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound, nullptr);
+}
+void CTweakUInt8::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (uint8_t*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound, nullptr);
+}
+void CTweakInt16::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (int16_t*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound, nullptr);
+}
+void CTweakUInt16::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (uint16_t*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound, nullptr);
+}
+void CTweakInt32::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (int32_t*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound, nullptr);
+}
+void CTweakUInt32::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (uint32_t*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound, nullptr);
+}
+void CTweakFloat::AddDBG(const char* path)
+{
+	DebugMenuAddVar(m_pPath == nullptr ? path : m_pPath, m_pVarName, (float*)m_pIntVar, nullptr, m_nStep, m_nLoawerBound, m_nUpperBound);
+}
+
+/*
+static const char *wt[] = {
+			"Sunny", "Cloudy", "Rainy", "Foggy"
+		};
+
+SETTWEAKPATH("TEST");		
+TWEAKSWITCH(CWeather::NewWeatherType, 0, 3, wt, nullptr);
+*/
+
+void switchWeather()
+{
+	CWeather::StreamAfterRainTimer = 0;
+}
+
+void DebugMenuPopulate()
+{
+	if (1)
+	{
+		static const char* weathers[] = { "Sunny", "Cloudy", "Rainy", "Foggy", "Extrasunny", "Stormy" };
+		static const char* extracols[] = { "1 - Malibu club",
+			                               "2 - Strib club",
+			                               "3 - Hotel",
+			                               "4 - Bank",
+			                               "5 - Police HQ",
+			                               "6 - Mall",
+			                               "7 - Rifle Range",
+			                               "8 - Mansion",
+			                               "9 - Dirt ring",
+			                               "10 - Blood ring",
+			                               "11 - Hot ring",
+			                               "12 - Concert hall",
+			                               "13 - Auntie Poulets",
+			                               "14 - Intro at docks",
+			                               "15 - Biker bar",
+			                               "16 - Intro cafe",
+			                               "17 - Studio",
+			                               "18",
+			                               "19",
+			                               "20",
+			                               "21",
+			                               "22",
+			                               "23",
+			                               "24" };
+		DebugMenuEntry* e;
+		e = DebugMenuAddVar("Time & Weather", "Current Hour", &CClock::GetHoursRef(), nullptr, 1, 0, 23, nullptr);
+		DebugMenuEntrySetWrap(e, true);
+		e = DebugMenuAddVar(
+		    "Time & Weather", "Current Minute", &CClock::GetMinutesRef(), []() { CWeather::InterpolationValue = CClock::GetMinutes() / 60.0f; }, 1, 0, 59,
+		    nullptr);
+		DebugMenuEntrySetWrap(e, true);
+		e = DebugMenuAddVar("Time & Weather", "Old Weather", (int16_t*)&CWeather::OldWeatherType, switchWeather, 1, 0, 5, weathers);
+		DebugMenuEntrySetWrap(e, true);
+		e = DebugMenuAddVar("Time & Weather", "New Weather", (int16_t*)&CWeather::NewWeatherType, switchWeather, 1, 0, 5, weathers);
+		DebugMenuEntrySetWrap(e, true);
+		DebugMenuAddVarBool32("Time & Weather", "Extracolours On", &CTimeCycle::m_bExtraColourOn, nullptr);
+		DebugMenuAddVar("Time & Weather", "Extracolour", &CTimeCycle::m_ExtraColour, nullptr, 1, 0, 23, extracols);
+		DebugMenuAddVar("Time & Weather", "Time scale", (float*)&CTimer::GetTimeScale(), nullptr, 0.1f, 0.0f, 10.0f);
+
+		DebugMenuAddCmd("Cheats", "Weapon set 1", WeaponCheat1);
+		DebugMenuAddCmd("Cheats", "Weapon set 2", WeaponCheat2);
+		DebugMenuAddCmd("Cheats", "Weapon set 3", WeaponCheat3);
+		DebugMenuAddCmd("Cheats", "Money", MoneyCheat);
+		DebugMenuAddCmd("Cheats", "Health", HealthCheat);
+		DebugMenuAddCmd("Cheats", "Wanted level up", WantedLevelUpCheat);
+		DebugMenuAddCmd("Cheats", "Wanted level down", WantedLevelDownCheat);
+		DebugMenuAddCmd("Cheats", "Tank", []() { VehicleCheat(MI_TAXI); });
+		DebugMenuAddCmd("Cheats", "Blow up cars", BlowUpCarsCheat);
+		DebugMenuAddCmd("Cheats", "Change player", ChangePlayerCheat);
+		DebugMenuAddCmd("Cheats", "Mayhem", MayhemCheat);
+		DebugMenuAddCmd("Cheats", "Everybody attacks player", EverybodyAttacksPlayerCheat);
+		DebugMenuAddCmd("Cheats", "Weapons for all", WeaponsForAllCheat);
+		DebugMenuAddCmd("Cheats", "Fast time", FastTimeCheat);
+		DebugMenuAddCmd("Cheats", "Slow time", SlowTimeCheat);
+		DebugMenuAddCmd("Cheats", "Armour", ArmourCheat);
+		DebugMenuAddCmd("Cheats", "Sunny weather", SunnyWeatherCheat);
+		DebugMenuAddCmd("Cheats", "Cloudy weather", CloudyWeatherCheat);
+		DebugMenuAddCmd("Cheats", "Rainy weather", RainyWeatherCheat);
+		DebugMenuAddCmd("Cheats", "Foggy weather", FoggyWeatherCheat);
+		DebugMenuAddCmd("Cheats", "Fast weather", FastWeatherCheat);
+		DebugMenuAddCmd("Cheats", "Only render wheels", OnlyRenderWheelsCheat);
+		DebugMenuAddCmd("Cheats", "Chitty chitty bang bang", ChittyChittyBangBangCheat);
+		DebugMenuAddCmd("Cheats", "Strong grip", StrongGripCheat);
+		DebugMenuAddCmd("Cheats", "Special car", SpecialCarCheats);
+		DebugMenuAddCmd("Cheats", "Pickup chicks", PickUpChicksCheat);
+
+		static int spawnCarId = MI_LANDSTAL;
+		e = DebugMenuAddVar("Spawn", "Spawn Car ID", &spawnCarId, nullptr, 1, MI_LANDSTAL, MI_VICECHEE, carnames);
+		DebugMenuEntrySetWrap(e, true);
+		DebugMenuAddCmd("Spawn", "Spawn Car", []() {
+			if (spawnCarId == MI_CHOPPER || spawnCarId == MI_AIRTRAIN || spawnCarId == MI_DEADDODO)
+				return;
+			SpawnCar(spawnCarId);
+		});
+		static uint8_t dummy;
+		carCol1 = DebugMenuAddVar("Spawn", "First colour", &dummy, nullptr, 1, 0, 255, nullptr);
+		carCol2 = DebugMenuAddVar("Spawn", "Second colour", &dummy, nullptr, 1, 0, 255, nullptr);
+		DebugMenuAddCmd("Spawn", "Spawn Stinger", []() { SpawnCar(MI_STINGER); });
+		DebugMenuAddCmd("Spawn", "Spawn Infernus", []() { SpawnCar(MI_INFERNUS); });
+		DebugMenuAddCmd("Spawn", "Spawn Cheetah", []() { SpawnCar(MI_CHEETAH); });
+		DebugMenuAddCmd("Spawn", "Spawn Phoenix", []() { SpawnCar(MI_PHEONIX); });
+		DebugMenuAddCmd("Spawn", "Spawn Banshee", []() { SpawnCar(MI_BANSHEE); });
+		DebugMenuAddCmd("Spawn", "Spawn Esperanto", []() { SpawnCar(MI_ESPERANT); });
+		DebugMenuAddCmd("Spawn", "Spawn Stallion", []() { SpawnCar(MI_STALLION); });
+		DebugMenuAddCmd("Spawn", "Spawn Admiral", []() { SpawnCar(MI_ADMIRAL); });
+		DebugMenuAddCmd("Spawn", "Spawn Washington", []() { SpawnCar(MI_WASHING); });
+		DebugMenuAddCmd("Spawn", "Spawn Taxi", []() { SpawnCar(MI_TAXI); });
+		DebugMenuAddCmd("Spawn", "Spawn Police", []() { SpawnCar(MI_POLICE); });
+		DebugMenuAddCmd("Spawn", "Spawn Enforcer", []() { SpawnCar(MI_ENFORCER); });
+		DebugMenuAddCmd("Spawn", "Spawn Cuban", []() { SpawnCar(MI_CUBAN); });
+		DebugMenuAddCmd("Spawn", "Spawn Voodoo", []() { SpawnCar(MI_VOODOO); });
+		DebugMenuAddCmd("Spawn", "Spawn BF injection", []() { SpawnCar(MI_BFINJECT); });
+		DebugMenuAddCmd("Spawn", "Spawn Maverick", []() { SpawnCar(MI_MAVERICK); });
+		DebugMenuAddCmd("Spawn", "Spawn VCN Maverick", []() { SpawnCar(MI_VCNMAV); });
+		DebugMenuAddCmd("Spawn", "Spawn Sparrow", []() { SpawnCar(MI_SPARROW); });
+		DebugMenuAddCmd("Spawn", "Spawn Sea Sparrow", []() { SpawnCar(MI_SEASPAR); });
+		DebugMenuAddCmd("Spawn", "Spawn Hunter", []() { SpawnCar(MI_HUNTER); });
+		DebugMenuAddCmd("Spawn", "Spawn Rhino", []() { SpawnCar(MI_RHINO); });
+		DebugMenuAddCmd("Spawn", "Spawn Firetruck", []() { SpawnCar(MI_FIRETRUCK); });
+		DebugMenuAddCmd("Spawn", "Spawn Predator", []() { SpawnCar(MI_PREDATOR); });
+		DebugMenuAddCmd("Spawn", "Spawn PCJ 600", []() { SpawnCar(MI_PCJ600); });
+		DebugMenuAddCmd("Spawn", "Spawn Faggio", []() { SpawnCar(MI_FAGGIO); });
+		DebugMenuAddCmd("Spawn", "Spawn Freeway", []() { SpawnCar(MI_FREEWAY); });
+		DebugMenuAddCmd("Spawn", "Spawn Squalo", []() { SpawnCar(MI_SQUALO); });
+		DebugMenuAddCmd("Spawn", "Spawn Skimmer", []() { SpawnCar(MI_SKIMMER); });
+
+		DebugMenuAddVarBool8("Render", "Draw hud", &CHud::m_Wants_To_Draw_Hud, nullptr);
+		DebugMenuAddVarBool8("Render", "Proper Scaling", &CDraw::ms_bProperScaling, nullptr);
+		DebugMenuAddVarBool8("Render", "Fix Radar", &CDraw::ms_bFixRadar, nullptr);
+		DebugMenuAddVarBool8("Render", "Fix Sprites", &CDraw::ms_bFixSprites, nullptr);
+		DebugMenuAddVarBool8("Render", "Backface Culling", &gBackfaceCulling, nullptr);
+		DebugMenuAddVarBool8("Render", "PS2 Alpha test Emu", &gPS2alphaTest, nullptr);
+		DebugMenuAddVarBool8("Render", "Frame limiter", &FrontEndMenuManager.m_PrefsFrameLimiter, nullptr);
+		DebugMenuAddVarBool8("Render", "VSynch", &FrontEndMenuManager.m_PrefsVsync, nullptr);
+		DebugMenuAddVar("Render", "Max FPS", &RsGlobal.maxFPS, nullptr, 1, 1, 1000, nullptr);
+		DebugMenuAddVarBool8("Render", "New Renderer", &gbNewRenderer, nullptr);
+		extern bool gbRenderRoads;
+		extern bool gbRenderEverythingBarRoads;
+		extern bool gbRenderFadingInUnderwaterEntities;
+		extern bool gbRenderFadingInEntities;
+		extern bool gbRenderWater;
+		extern bool gbRenderBoats;
+		extern bool gbRenderVehicles;
+		extern bool gbRenderWorld0;
+		extern bool gbRenderWorld1;
+		extern bool gbRenderWorld2;
+		DebugMenuAddVarBool8("Debug Render", "gbRenderRoads", &gbRenderRoads, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderEverythingBarRoads", &gbRenderEverythingBarRoads, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderFadingInUnderwaterEntities", &gbRenderFadingInUnderwaterEntities, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderFadingInEntities", &gbRenderFadingInEntities, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWater", &gbRenderWater, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderBoats", &gbRenderBoats, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderVehicles", &gbRenderVehicles, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld0", &gbRenderWorld0, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld1", &gbRenderWorld1, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld2", &gbRenderWorld2, nullptr);
+
+		static const char* filternames[] = { "None", "Simple", "Normal", "Mobile" };
+		e = DebugMenuAddVar("Render", "Colourfilter", &CPostFX::EffectSwitch, nullptr, 1, CPostFX::POSTFX_OFF, CPostFX::POSTFX_MOBILE, filternames);
+		DebugMenuEntrySetWrap(e, true);
+		DebugMenuAddVar("Render", "Intensity", &CPostFX::Intensity, nullptr, 0.05f, 0, 10.0f);
+		DebugMenuAddVarBool8("Render", "Blur", &CPostFX::BlurOn, nullptr);
+		DebugMenuAddVarBool8("Render", "Motion Blur", &CPostFX::MotionBlurOn, nullptr);
+		DebugMenuAddVar("Render", "Drunkness", &CMBlur::Drunkness, nullptr, 0.05f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Occlusion debug", &bDispayOccDebugStuff, nullptr);
+		DebugMenuAddVarBool32("Render", "MatFX env map apply light", &rw::MatFX::envMapApplyLight, nullptr);
+		DebugMenuAddVarBool32("Render", "MatFX env map flip U", &rw::MatFX::envMapFlipU, nullptr);
+		DebugMenuAddVarBool32("Render", "MatFX env map use matcolor", &rw::MatFX::envMapUseMatColor, nullptr);
+		static const char* vehpipenames[] = { "MatFX", "Neo" };
+		e = DebugMenuAddVar("Render", "Vehicle Pipeline", &CustomPipes::VehiclePipeSwitch, nullptr, 1, CustomPipes::VEHICLEPIPE_MATFX,
+		                    CustomPipes::VEHICLEPIPE_NEO, vehpipenames);
+		DebugMenuEntrySetWrap(e, true);
+		DebugMenuAddVar("Render", "Neo Vehicle Shininess", &CustomPipes::VehicleShininess, nullptr, 0.1f, 0, 1.0f);
+		DebugMenuAddVar("Render", "Neo Vehicle Specularity", &CustomPipes::VehicleSpecularity, nullptr, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Neo Ped Rim light enable", &CustomPipes::RimlightEnable, nullptr);
+		DebugMenuAddVar("Render", "Mult", &CustomPipes::RimlightMult, nullptr, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Neo World Lightmaps enable", &CustomPipes::LightmapEnable, nullptr);
+		DebugMenuAddVar("Render", "Mult", &CustomPipes::LightmapMult, nullptr, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Neo Road Gloss enable", &CustomPipes::GlossEnable, nullptr);
+		DebugMenuAddVar("Render", "Mult", &CustomPipes::GlossMult, nullptr, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Debug Render", "Show Ped Paths", &gbShowPedPaths, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Show Car Paths", &gbShowCarPaths, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Show Car Path Links", &gbShowCarPathsLinks, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Show Collision Lines", &gbShowCollisionLines, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Show Collision Polys", &gbShowCollisionPolys, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Buildings", &gbDontRenderBuildings, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Big Buildings", &gbDontRenderBigBuildings, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Peds", &gbDontRenderPeds, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Vehicles", &gbDontRenderVehicles, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Objects", &gbDontRenderObjects, nullptr);
+		DebugMenuAddVarBool8("Debug Render", "Don't Render Water", &gbDontRenderWater, nullptr);
+
+		DebugMenuAddVarBool8("Debug", "Version Text", &gbDrawVersionText, nullptr);
+		DebugMenuAddVarBool8("Debug", "Show DebugStuffInRelease", &gbDebugStuffInRelease, nullptr);
+		DebugMenuAddVarBool8("Debug", "Show Timebars", &gbShowTimebars, nullptr);
+		DebugMenuAddVarBool8("Debug", "Use debug render groups", &bDebugRenderGroups, nullptr);
+		DebugMenuAddVarBool8("Debug", "Print Memory Usage", &gbPrintMemoryUsage, nullptr);
+
+		DebugMenuAddVarBool8("Debug", "pad 1 -> pad 2", &CPad::m_bMapPadOneToPadTwo, nullptr);
+		DebugMenuAddVarBool8("Debug", "Edit on", &CSceneEdit::m_bEditOn, nullptr);
+		//DebugMenuAddCmd("Debug", "Start Credits", CCredits::Start);
+		//DebugMenuAddCmd("Debug", "Stop Credits", CCredits::Stop);
+
+		// maybe put it back if we have more to reload
+		//		DebugMenuAddCmd("Reload", "HUD.TXD", CHud::ReloadTXD);
+
+		DebugMenuAddCmd("Game", "Teleport to map waypoint", TeleportToWaypoint);
+		DebugMenuAddCmd("Game", "Fix Car", FixCar);
+		DebugMenuAddCmd("Game", "Place Car on Road", PlaceOnRoad);
+		DebugMenuAddCmd("Game", "Switch car collision", SwitchCarCollision);
+		DebugMenuAddCmd("Game", "Toggle Comedy Controls", ToggleComedy);
+
+		DebugMenuEntry* missionEntry;
+		static const char* missions[] = { "Initial",
+			                              "Intro",
+			                              "An Old Friend",
+			                              "The Party",
+			                              "Back Alley Brawl",
+			                              "Jury Fury",
+			                              "Riot",
+			                              "Treacherous Swine",
+			                              "Mall Shootout",
+			                              "Guardian Angels",
+			                              "Sir, Yes Sir!",
+			                              "All Hands On Deck!",
+			                              "The Chase",
+			                              "Phnom Penh '86",
+			                              "The Fastest Boat",
+			                              "Supply & Demand",
+			                              "Rub Out",
+			                              "Death Row",
+			                              "Four Iron",
+			                              "Demolition Man",
+			                              "Two Bit Hit",
+			                              "No Escape?",
+			                              "The Shootist",
+			                              "The Driver",
+			                              "The Job",
+			                              "Gun Runner",
+			                              "Boomshine Saigon",
+			                              "Recruitment Drive",
+			                              "Dildo Dodo",
+			                              "Martha's Mug Shot",
+			                              "G-spotlight",
+			                              "Shakedown",
+			                              "Bar Brawl",
+			                              "Cop Land",
+			                              "Spilling the Beans",
+			                              "Hit the Courier",
+			                              "Printworks Buy",
+			                              "Sunshine Autos",
+			                              "Interglobal Films Buy",
+			                              "Cherry Popper Icecreams Buy",
+			                              "Kaufman Cabs Buy",
+			                              "Malibu Club Buy",
+			                              "The Boatyard Buy",
+			                              "Pole Position Club Buy",
+			                              "El Swanko Casa Buy",
+			                              "Links View Apartment Buy",
+			                              "Hyman Condo Buy",
+			                              "Ocean Heighs Aprt. Buy",
+			                              "1102 Washington Street Buy",
+			                              "Vice Point Buy",
+			                              "Skumole Shack Buy",
+			                              "Cap the Collector",
+			                              "Keep your Friends Close...",
+			                              "Alloy Wheels of Steel",
+			                              "Messing with the Man",
+			                              "Hog Tied",
+			                              "Stunt Boat Challenge",
+			                              "Cannon Fodder",
+			                              "Naval Engagement",
+			                              "Trojan Voodoo",
+			                              "Juju Scramble",
+			                              "Bombs Away!",
+			                              "Dirty Lickin's",
+			                              "Love Juice",
+			                              "Psycho Killer",
+			                              "Publicity Tour",
+			                              "Weapon Range",
+			                              "Road Kill",
+			                              "Waste the Wife",
+			                              "Autocide",
+			                              "Check Out at the Check In",
+			                              "Loose Ends",
+			                              "V.I.P.",
+			                              "Friendly Rivalry",
+			                              "Cabmaggedon",
+			                              "TAXI DRIVER",
+			                              "PARAMEDIC",
+			                              "FIREFIGHTER",
+			                              "VIGILANTE",
+			                              "HOTRING",
+			                              "BLOODRING",
+			                              "DIRTRING",
+			                              "Sunshine Autos Races",
+			                              "Distribution",
+			                              "Downtown Chopper Checkpoint",
+			                              "Ocean Beach Chopper Checkpoint",
+			                              "Vice Point Chopper Checkpoint",
+			                              "Little Haiti Chopper Checkpoint",
+			                              "Trial by Dirt",
+			                              "Test Track",
+			                              "PCJ Playground",
+			                              "Cone Crazy",
+			                              "PIZZA BOY",
+			                              "RC Raider Pickup",
+			                              "RC Bandit Race",
+			                              "RC Baron Race",
+			                              "Checkpoint Charlie" };
+
+		missionEntry = DebugMenuAddVar("Game", "Select mission", &nextMissionToSwitch, nullptr, 1, 0, ARRAY_SIZE(missions) - 1, missions);
+		DebugMenuEntrySetWrap(missionEntry, true);
+		DebugMenuAddCmd("Game", "Start selected mission ", SwitchToMission);
+		extern bool PrintDebugCode;
+		extern int16_t DebugCamMode;
+		DebugMenuAddVarBool8("Cam", "Use mouse Cam", &CCamera::m_bUseMouse3rdPerson, nullptr);
+		DebugMenuAddVarBool8("Cam", "Free Cam", &CCamera::bFreeCam, nullptr);
+		DebugMenuAddVarBool8("Cam", "Print Debug Code", &PrintDebugCode, nullptr);
+		DebugMenuAddVar("Cam", "Cam Mode", &DebugCamMode, nullptr, 1, 0, CCam::MODE_EDITOR, nullptr);
+		DebugMenuAddCmd("Cam", "Normal", []() { DebugCamMode = 0; });
+		DebugMenuAddCmd("Cam", "Reset Statics", ResetCamStatics);
+
+		CTweakVars::AddDBG("Debug");
+	}
+}
+
+const int re3_buffsize = 1024;
+static char re3_buff[re3_buffsize];
+
+void re3_assert(const char* expr, const char* filename, unsigned int lineno, const char* func)
+{
+	int nCode;
+
+	strcpy_s(re3_buff, re3_buffsize, "Assertion failed!");
+	strcat_s(re3_buff, re3_buffsize, "\n");
+
+	strcat_s(re3_buff, re3_buffsize, "File: ");
+	strcat_s(re3_buff, re3_buffsize, filename);
+	strcat_s(re3_buff, re3_buffsize, "\n");
+
+	strcat_s(re3_buff, re3_buffsize, "Line: ");
+	_itoa_s(lineno, re3_buff + strlen(re3_buff), re3_buffsize - strlen(re3_buff), 10);
+	strcat_s(re3_buff, re3_buffsize, "\n");
+
+	strcat_s(re3_buff, re3_buffsize, "Function: ");
+	strcat_s(re3_buff, re3_buffsize, func);
+	strcat_s(re3_buff, re3_buffsize, "\n");
+
+	strcat_s(re3_buff, re3_buffsize, "Expression: ");
+	strcat_s(re3_buff, re3_buffsize, expr);
+	strcat_s(re3_buff, re3_buffsize, "\n");
+
+	strcat_s(re3_buff, re3_buffsize, "\n");
+	strcat_s(re3_buff, re3_buffsize, "(Press Retry to debug the application)");
+
+	nCode = ::MessageBoxA(nullptr, re3_buff, "reVC Assertion Failed!", MB_ABORTRETRYIGNORE | MB_ICONHAND | MB_SETFOREGROUND | MB_TASKMODAL);
+
+	if (nCode == IDABORT)
+	{
+		raise(SIGABRT);
+		_exit(3);
+	}
+
+	if (nCode == IDRETRY)
+	{
+		__debugbreak();
+		return;
+	}
+
+	if (nCode == IDIGNORE)
+		return;
+
+	abort();
+}
+
+void re3_debug(const char* format, ...)
+{
+	va_list va;
+	va_start(va, format);
+	vsprintf_s(re3_buff, re3_buffsize, format, va);
+	va_end(va);
+	printf("%s", re3_buff);
+	CDebug::DebugAddText(re3_buff);
+}
+
+void re3_trace(const char* filename, unsigned int lineno, const char* func, const char* format, ...)
+{
+	char buff[re3_buffsize * 2];
+	va_list va;
+	va_start(va, format);
+	vsprintf_s(re3_buff, re3_buffsize, format, va);
+	va_end(va);
+
+	sprintf_s(buff, re3_buffsize * 2, "[%s.%s:%d]: %s", filename, func, lineno, re3_buff);
+	OutputDebugString(buff);
+}
+
+void re3_usererror(const char* format, ...)
+{
+	va_list va;
+	va_start(va, format);
+	vsprintf_s(re3_buff, re3_buffsize, format, va);
+	va_end(va);
+
+	::MessageBoxA(nullptr, re3_buff, "reVC Error!", MB_OK | MB_ICONHAND | MB_SETFOREGROUND | MB_TASKMODAL);
+
+	raise(SIGABRT);
+	_exit(3);
+}
+
+int32_t _saveBufCount;

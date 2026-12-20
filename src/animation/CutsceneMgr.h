@@ -1,0 +1,62 @@
+#pragma once
+#include "CutsceneObject.h"
+
+#define CUTSCENENAMESIZE 8
+
+class CDirectory;
+class CAnimBlendAssocGroup;
+class CCutsceneHead;
+
+class CCutsceneMgr
+{
+	static bool ms_running;
+	static CCutsceneObject* ms_pCutsceneObjects[NUMCUTSCENEOBJECTS];
+
+	static int32_t ms_numCutsceneObjs;
+	static bool ms_loaded;
+	static bool ms_animLoaded;
+	static bool ms_useLodMultiplier;
+
+	static char ms_cutsceneName[CUTSCENENAMESIZE];
+	static CAnimBlendAssocGroup ms_cutsceneAssociations;
+	static CVector ms_cutsceneOffset;
+	static float ms_cutsceneTimer;
+	static bool ms_wasCutsceneSkipped;
+	static bool ms_cutsceneProcessing;
+	static bool ms_useCutsceneShadows;
+
+public:
+	static CDirectory* ms_pCutsceneDir;
+	static uint32_t ms_cutsceneLoadStatus;
+
+	static void StartCutsceneProcessing() { ms_cutsceneProcessing = true; }
+	static bool IsRunning() { return ms_running; }
+	static bool HasLoaded() { return ms_loaded; }
+	static bool IsCutsceneProcessing() { return ms_cutsceneProcessing; }
+	static bool WasCutsceneSkipped() { return ms_wasCutsceneSkipped; }
+	static bool UseLodMultiplier() { return ms_useLodMultiplier; }
+	static CCutsceneObject* GetCutsceneObject(int id) { return ms_pCutsceneObjects[id]; }
+	static int GetCutsceneTimeInMilleseconds() { return 1000.0f * ms_cutsceneTimer; }
+	static char* GetCutsceneName() { return ms_cutsceneName; }
+	static void SetCutsceneOffset(const CVector& vec) { ms_cutsceneOffset = vec; }
+	static bool HasCutsceneFinished();
+
+	static void Initialise();
+	static void Shutdown();
+	static void LoadCutsceneData(const char* szCutsceneName);
+	static void FinishCutscene();
+	static void SetupCutsceneToStart();
+	static void SetCutsceneAnim(const char* animName, CObject* pObject);
+	static void SetCutsceneAnimToLoop(const char* animName);
+	static CCutsceneHead* AddCutsceneHead(CObject* pObject, int modelId);
+	static CCutsceneObject* CreateCutsceneObject(int modelId);
+	static void DeleteCutsceneData();
+	static void LoadAnimationUncompressed(char const*);
+	static void Update();
+
+	static void AttachObjectToParent(CObject* pObject, CEntity* pAttachTo);
+	static void AttachObjectToFrame(CObject* pObject, CEntity* pAttachTo, const char* frame);
+	static void AttachObjectToBone(CObject* pObject, CObject* pAttachTo, int frame);
+	static void RemoveEverythingFromTheWorldForTheBiggestFuckoffCutsceneEver();
+	static void DisableCutsceneShadows() { ms_useCutsceneShadows = false; }
+};

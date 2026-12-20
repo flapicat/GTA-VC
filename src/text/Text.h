@@ -1,0 +1,95 @@
+#pragma once
+
+char* UnicodeToAscii(wchar* src);
+char* UnicodeToAsciiForSaveLoad(wchar* src);
+char* UnicodeToAsciiForMemoryCard(wchar* src);
+void TextCopy(wchar* dst, const wchar* src);
+
+struct CKeyEntry
+{
+	uint32_t valueOffset;
+	char key[8];
+};
+
+// If this fails, CKeyArray::Load will have to be fixed
+VALIDATE_SIZE(CKeyEntry, 12);
+
+class CKeyArray
+{
+public:
+	CKeyEntry* entries;
+	int numEntries; // You can make this size_t if you want to exceed 32-bit boundaries, everything else should be ready.
+
+	CKeyArray() : entries(nullptr), numEntries(0) {}
+	~CKeyArray() { Unload(); }
+	void Load(size_t length, int file, size_t* offset);
+	void Unload();
+	void Update(wchar* chars);
+	CKeyEntry* BinarySearch(const char* key, CKeyEntry* entries, int16_t low, int16_t high);
+	wchar* Search(const char* key, wchar* data, uint8_t* result);
+};
+
+class CData
+{
+public:
+	wchar* chars;
+	int numChars; // You can make this size_t if you want to exceed 32-bit boundaries, everything else should be ready.
+
+	CData() : chars(nullptr), numChars(0) {}
+	~CData() { Unload(); }
+	void Load(size_t length, int file, size_t* offset);
+	void Unload();
+};
+
+class CMissionTextOffsets
+{
+public:
+	struct Entry
+	{
+		char szMissionName[8];
+		uint32_t offset;
+	};
+
+	enum
+	{
+		MAX_MISSION_TEXTS = 90
+	}; // beware that LCS has more
+
+	Entry data[MAX_MISSION_TEXTS];
+	uint16_t size; // You can make this size_t if you want to exceed 32-bit boundaries, everything else should be ready.
+
+	CMissionTextOffsets() : size(0) {}
+	void Load(size_t table_size, int file, size_t* bytes_read, int);
+};
+
+struct ChunkHeader
+{
+	char magic[4];
+	int size;
+};
+
+class CText
+{
+	CKeyArray keyArray;
+	CData data;
+	CKeyArray mission_keyArray;
+	CData mission_data;
+	char encoding;
+	bool bHasMissionTextOffsets;
+	bool bIsMissionTextLoaded;
+	char szMissionTableName[8];
+	CMissionTextOffsets MissionTextOffsets;
+
+public:
+	CText();
+	void Load();
+	void Unload();
+	wchar* Get(const char* key);
+	wchar GetUpperCase(wchar c);
+	void UpperCase(wchar* s);
+	void GetNameOfLoadedMissionText(char* outName);
+	void ReadChunkHeader(ChunkHeader* buf, int32_t file, size_t* bytes_read);
+	void LoadMissionText(char* MissionTableName);
+};
+
+extern CText TheText;
