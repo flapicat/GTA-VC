@@ -42,14 +42,10 @@ void joysChangeCB(int jid, int event);
 
 extern char gSelectedJoystickName[128];
 
+// Keep this order: Frontend.cpp checks 'gGameState > GS_INIT_ONCE'
 enum eGameState
 {
-	GS_START_UP = 0,
-	GS_INIT_LOGO_MPEG,
-	GS_LOGO_MPEG,
-	GS_INIT_INTRO_MPEG,
-	GS_INTRO_MPEG,
-	GS_INIT_ONCE,
+	GS_INIT_ONCE = 0,
 	GS_INIT_FRONTEND,
 	GS_FRONTEND,
 	GS_INIT_PLAYING_GAME,

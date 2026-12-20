@@ -195,16 +195,6 @@ static const char* GetStateName(RwUInt32 state)
 {
 	switch (state)
 	{
-		case GS_START_UP:
-			return "GS_START_UP";
-		case GS_INIT_LOGO_MPEG:
-			return "GS_INIT_LOGO_MPEG";
-		case GS_LOGO_MPEG:
-			return "GS_LOGO_MPEG";
-		case GS_INIT_INTRO_MPEG:
-			return "GS_INIT_INTRO_MPEG";
-		case GS_INTRO_MPEG:
-			return "GS_INTRO_MPEG";
 		case GS_INIT_ONCE:
 			return "GS_INIT_ONCE";
 		case GS_INIT_FRONTEND:
@@ -373,21 +363,6 @@ void Application::UpdateState()
 {
 	switch (gGameState)
 	{
-		case GS_START_UP:
-			SetState(GS_INIT_ONCE);
-			break;
-		case GS_INIT_LOGO_MPEG:
-			SetState(GS_LOGO_MPEG);
-			break;
-		case GS_LOGO_MPEG:
-			++gGameState;
-			break;
-		case GS_INIT_INTRO_MPEG:
-			SetState(GS_INTRO_MPEG);
-			break;
-		case GS_INTRO_MPEG:
-			++gGameState;
-			break;
 		case GS_INIT_ONCE:
 			InitOnce();
 			break;

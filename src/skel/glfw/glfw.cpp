@@ -242,8 +242,8 @@ RwBool psInitialize()
 
 	_psInitializeVibration();
 
-	gGameState = GS_START_UP;
-	TRACE("gGameState = GS_START_UP");
+	gGameState = GS_INIT_ONCE;
+	TRACE("gGameState = GS_INIT_ONCE");
 	OSVERSIONINFO verInfo;
 	verInfo.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
 
